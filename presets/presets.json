@@ -1,0 +1,7158 @@
+[
+ {
+  "name": "Axis Tick",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "Detroit minimal techno (Hood)",
+  "bpm": 132,
+  "swing": 52,
+  "every": 16,
+  "mut": 0.15,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x...x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0,
+     16
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.75,
+     0.05
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.95,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.6,
+      0.15,
+      0.0,
+      0.15,
+      0.6,
+      0.15,
+      0.0,
+      0.15,
+      0.6,
+      0.15,
+      0.0,
+      0.15,
+      0.6,
+      0.15,
+      0.0,
+      0.15
+     ]
+    },
+    "vel": [
+     0.35,
+     0.1
+    ],
+    "acc": [],
+    "jit": 1.5,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.6,
+     0.08
+    ],
+    "acc": [
+     12
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x........."
+    },
+    "vel": [
+     0.55,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Ping Pong Click",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "Berlin minimal (M_nus era)",
+  "bpm": 127,
+  "swing": 53,
+  "every": 8,
+  "mut": 0.25,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.02
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x..x....x..x.."
+    },
+    "vel": [
+     0.6,
+     0.05
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.06,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.4,
+      0.3,
+      1.0,
+      0.3,
+      0.4,
+      0.3,
+      1.0,
+      0.3,
+      0.4,
+      0.3,
+      1.0,
+      0.3,
+      0.4,
+      0.3,
+      1.0,
+      0.3
+     ]
+    },
+    "vel": [
+     0.45,
+     0.15
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.03,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.55,
+     0.05
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "pat",
+     "s": "..x...x"
+    },
+    "vel": [
+     0.4,
+     0.1
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.6
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Quiet Intensity",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "Japanese minimal",
+  "bpm": 129,
+  "swing": 52,
+  "every": 32,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.8,
+     0.01
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": ".xx..xx..xx..xx."
+    },
+    "vel": [
+     0.45,
+     0.04
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 0.5,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "pat",
+     "s": "x.x.x.."
+    },
+    "vel": [
+     0.35,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.5,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.9,
+      0.0,
+      0.4,
+      0.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.38,
+     0.05
+    ],
+    "acc": [],
+    "jit": 0.5,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 64,
+    "g": {
+     "t": "pat",
+     "s": "................................................x..............."
+    },
+    "vel": [
+     0.3,
+     0.05
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.5
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Metronome Heart",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "low syncopation, high microtiming",
+  "bpm": 122,
+  "swing": 54,
+  "every": 8,
+  "mut": 0.15,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.02
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.97,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.6,
+     0.06
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.35,
+     1.0
+    ],
+    "sel": "auto",
+    "ghost": 0.15
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.9,
+     "sync": 0.0
+    },
+    "vel": [
+     0.45,
+     0.05
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.7,
+     0.05
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.95
+    ],
+    "sel": "auto",
+    "nudge": 8
+   }
+  ]
+ },
+ {
+  "name": "Poumtchak Minimal",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "low entropy, high repetition, timbral motion",
+  "bpm": 126,
+  "swing": 53,
+  "every": 16,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.95,
+     0.01
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.99,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.7,
+     0.04
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.97,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.85,
+     "sync": 0.0
+    },
+    "vel": [
+     0.35,
+     0.04
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "round_robin"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": ".......x........"
+    },
+    "vel": [
+     0.7,
+     0.03
+    ],
+    "acc": [
+     11
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.95
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Chain Reaction Hiss",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "Basic Channel / Chain Reaction dub techno",
+  "bpm": 122,
+  "swing": 51,
+  "every": 32,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.8,
+     0.02
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.6,
+     0.04
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.95,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.7,
+      0.0,
+      0.0,
+      0.0,
+      0.3,
+      0.0,
+      0.0,
+      0.0,
+      0.7,
+      0.0,
+      0.3
+     ]
+    },
+    "vel": [
+     0.22,
+     0.06
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "............x..................."
+    },
+    "vel": [
+     0.45,
+     0.08
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.7
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5,
+      0.3,
+      0.5
+     ]
+    },
+    "vel": [
+     0.2,
+     0.08
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.1,
+     0.6
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 64,
+    "g": {
+     "t": "pat",
+     "s": "x..............................................................."
+    },
+    "vel": [
+     0.3,
+     0.1
+    ],
+    "acc": [],
+    "jit": 15.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.1,
+     0.4
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Fourth Iteration",
+  "bank": "A \u00b7 Anchored Minimal",
+  "family": "Elektron-TRC-style",
+  "bpm": 128,
+  "swing": 50,
+  "every": 16,
+  "mut": 0.05,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x.o."
+    },
+    "vel": [
+     0.95,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1,
+    "cond": [
+     [
+      14,
+      4,
+      4
+     ]
+    ]
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "...6...x...6...."
+    },
+    "vel": [
+     0.7,
+     0.1
+    ],
+    "acc": [
+     11
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "auto",
+    "notPrevStep": [
+     [
+      7,
+      3
+     ]
+    ]
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.35,
+      0.35,
+      1,
+      0.35,
+      0.35,
+      0.35,
+      1,
+      0.35,
+      0.35,
+      0.35,
+      1,
+      0.35,
+      0.35,
+      0.35,
+      1,
+      0.35
+     ]
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.15,
+    "pf": [
+     0.35,
+     1.0
+    ],
+    "sel": "auto",
+    "rep": {
+     "n": 2,
+     "pace": 0,
+     "velEnd": 0.6
+    },
+    "repSteps": [
+     15
+    ]
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..............."
+    },
+    "vel": [
+     0.6,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "cond": [
+     [
+      0,
+      1,
+      8
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Radio Collage",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Microhouse (Akufen / Isol\u00e9e)",
+  "bpm": 124,
+  "swing": 59,
+  "every": 4,
+  "mut": 0.35,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "............x..."
+    },
+    "vel": [
+     0.6,
+     0.1
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.6,
+     0.08
+    ],
+    "acc": [
+     6,
+     14
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.5,
+      0.8,
+      0.4,
+      0.9,
+      0.5,
+      0.8,
+      0.4,
+      0.9,
+      0.5,
+      0.8,
+      0.4,
+      0.9,
+      0.5,
+      0.8,
+      0.4,
+      0.9
+     ]
+    },
+    "vel": [
+     0.4,
+     0.2
+    ],
+    "acc": [
+     3,
+     11
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.1,
+      0.0,
+      0.35,
+      0.0,
+      0.0,
+      0.3,
+      0.0,
+      0.2,
+      0.0,
+      0.35,
+      0.0,
+      0.0,
+      0.3,
+      0.0,
+      0.2,
+      0.0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.25
+    ],
+    "acc": [],
+    "jit": 7.0,
+    "drift": "white",
+    "rat": 0.08,
+    "pf": [
+     0.1,
+     0.6
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.3,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.3,
+      0.0,
+      0.25,
+      0.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.25
+    ],
+    "acc": [],
+    "jit": 7.0,
+    "drift": "white",
+    "rat": 0.0,
+    "pf": [
+     0.05,
+     0.5
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Second Kick Dance",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Perlon / Villalobos minimal house",
+  "bpm": 126,
+  "swing": 56,
+  "every": 8,
+  "mut": 0.25,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.75,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.6,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.4
+     ]
+    },
+    "vel": [
+     0.55,
+     0.12
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x...x.x..."
+    },
+    "vel": [
+     0.5,
+     0.25
+    ],
+    "acc": [
+     0,
+     6,
+     12
+    ],
+    "jit": 6.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.5,
+     0.95
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 140,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x..x.x..x.x."
+    },
+    "vel": [
+     0.35,
+     0.2
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.7
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.9,
+      0.4,
+      0.6,
+      0.5,
+      0.9,
+      0.4,
+      0.6,
+      0.5,
+      0.9,
+      0.4,
+      0.6,
+      0.5,
+      0.9,
+      0.4,
+      0.6,
+      0.5
+     ]
+    },
+    "vel": [
+     0.35,
+     0.2
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.8
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Sunwaves Surface",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Romanian minimal (rominimal)",
+  "bpm": 123,
+  "swing": 58,
+  "every": 8,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.92,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.08
+     ]
+    },
+    "vel": [
+     0.85,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.5,
+      0.6,
+      0.7,
+      0.95,
+      0.5,
+      0.6,
+      0.7,
+      0.95,
+      0.5,
+      0.6,
+      0.7,
+      0.95,
+      0.5,
+      0.6,
+      0.7,
+      0.95
+     ]
+    },
+    "vel": [
+     0.38,
+     0.12
+    ],
+    "acc": [
+     3,
+     7,
+     11,
+     15
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.55,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.7,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.7,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.08
+    ],
+    "acc": [
+     6,
+     14
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "......x..x....x.....x..x.....x.."
+    },
+    "vel": [
+     0.42,
+     0.12
+    ],
+    "acc": [
+     6
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.3,
+     0.85
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 140,
+    "len": 9,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x.."
+    },
+    "vel": [
+     0.35,
+     0.15
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.75
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "............x..."
+    },
+    "vel": [
+     0.45,
+     0.1
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.1,
+     0.6
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Reset Groove",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Minimal deep tech",
+  "bpm": 124,
+  "swing": 56,
+  "every": 8,
+  "mut": 0.35,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.02
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.6,
+     0.1
+    ],
+    "acc": [
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.6,
+     0.06
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.95,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.7,
+      0.5,
+      0.8,
+      0.5,
+      0.7,
+      0.5,
+      0.8,
+      0.5,
+      0.7,
+      0.5,
+      0.8,
+      0.5,
+      0.7,
+      0.5,
+      0.8,
+      0.5
+     ]
+    },
+    "vel": [
+     0.35,
+     0.12
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x....x.....x.."
+    },
+    "vel": [
+     0.5,
+     0.15
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 48,
+    "g": {
+     "t": "pat",
+     "s": "...........x..................x................."
+    },
+    "vel": [
+     0.4,
+     0.1
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Field Minimal Drift",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Microhouse x rominimal (field-recording native)",
+  "bpm": 122,
+  "swing": 57,
+  "every": 8,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.6,
+      0.5,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.8,
+      0.7,
+      0.6,
+      0.5,
+      0.8,
+      0.7
+     ]
+    },
+    "vel": [
+     0.35,
+     0.15
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.4,
+     0.95
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x...x.."
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.25,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 140,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": ".x..x.x."
+    },
+    "vel": [
+     0.38,
+     0.2
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.15,
+     0.7
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 48,
+    "g": {
+     "t": "pat",
+     "s": "..........x.....................x..............."
+    },
+    "vel": [
+     0.35,
+     0.12
+    ],
+    "acc": [],
+    "jit": 8.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.7
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Sweet Spot",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "inverted-U optimum groove",
+  "bpm": 124,
+  "swing": 56,
+  "every": 4,
+  "mut": 0.35,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0.15,
+      1,
+      0,
+      0,
+      0.2,
+      1,
+      0,
+      0,
+      0.1
+     ]
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.15,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.8,
+     0.05
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.1,
+     0.95
+    ],
+    "sel": "auto",
+    "fill": [
+     4
+    ],
+    "fillPat": "....x.......x..o"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.x.x..x.x."
+    },
+    "vel": [
+     0.6,
+     0.05
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "markov",
+     "learn": "..x..x....x..x..",
+     "temp": 0.8
+    },
+    "vel": [
+     0.65,
+     0.08
+    ],
+    "acc": [
+     3,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.15,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.25,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 5.0,
+    "drift": "white",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.5
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Static Party (Villalobos-long)",
+  "bank": "B \u00b7 Micro & Romanian",
+  "family": "Found-sound",
+  "bpm": 123,
+  "swing": 56,
+  "every": 32,
+  "mut": 0.08,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.82,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.7,
+      0.5,
+      1,
+      0.5,
+      0.7,
+      0.5,
+      1,
+      0.5,
+      0.7,
+      0.5,
+      1,
+      0.5,
+      0.7,
+      0.5,
+      1,
+      0.5
+     ]
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.3,
+     0.9
+    ],
+    "sel": "round_robin"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x...x.x...?..?..?...?.?..."
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [
+     0,
+     19
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "by_metric",
+    "ghost": 0.05,
+    "pitch": [
+     0,
+     -2,
+     6
+    ]
+   },
+   {
+    "role": "Texture",
+    "res": 420,
+    "len": 128,
+    "g": {
+     "t": "pois",
+     "rate": 0.0625,
+     "gap": 12,
+     "slots": [
+      7
+     ]
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [],
+    "jit": 10.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.5
+    ],
+    "sel": "random_weighted",
+    "excerpt": 1
+   }
+  ]
+ },
+ {
+  "name": "Spastik Lattice",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Plastikman / M_nus percussive",
+  "bpm": 127,
+  "swing": 50,
+  "every": 4,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.02
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 105,
+    "len": 32,
+    "g": {
+     "t": "prob",
+     "v": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.85,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.85,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.85,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.85,
+      1.0,
+      1.0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.05
+    ],
+    "acc": [
+     0,
+     16
+    ],
+    "jit": 0.5,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.55,
+     0.18
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": ".......x.......x"
+    },
+    "vel": [
+     0.3,
+     0.1
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.5
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 64,
+    "g": {
+     "t": "pat",
+     "s": "...............................x................................"
+    },
+    "vel": [
+     0.5,
+     0.05
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Consumed Feedback",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Plastikman (Consumed era)",
+  "bpm": 112,
+  "swing": 58,
+  "every": 16,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.......x......."
+    },
+    "vel": [
+     0.7,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "..x..x.x"
+    },
+    "vel": [
+     0.45,
+     0.15
+    ],
+    "acc": [
+     1
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.12,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "pat",
+     "s": "x.x.."
+    },
+    "vel": [
+     0.4,
+     0.12
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 12,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.5,
+      0.1,
+      0.4,
+      0.1,
+      0.5,
+      0.1,
+      0.4,
+      0.1,
+      0.5,
+      0.1,
+      0.4,
+      0.1
+     ]
+    },
+    "vel": [
+     0.3,
+     0.12
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.1,
+     0.6
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 48,
+    "g": {
+     "t": "pat",
+     "s": "x..............................................."
+    },
+    "vel": [
+     0.35,
+     0.15
+    ],
+    "acc": [],
+    "jit": 10.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.6
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Data Bits",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Clicks & cuts / Raster-Noton",
+  "bpm": 126,
+  "swing": 50,
+  "every": 8,
+  "mut": 0.4,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.8,
+     0.0
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x.xx.x.x.xx.x."
+    },
+    "vel": [
+     0.7,
+     0.0
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.15,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 105,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x...x.."
+    },
+    "vel": [
+     0.5,
+     0.0
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.25,
+    "pf": [
+     0.3,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 15,
+    "g": {
+     "t": "pat",
+     "s": "x....x....x...."
+    },
+    "vel": [
+     0.55,
+     0.0
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2,
+      0.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.0
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.3,
+    "pf": [
+     0.0,
+     0.3
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Flicker (Burial/Akufen cut-up)",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Found-sound",
+  "bpm": 132,
+  "swing": 58,
+  "every": 4,
+  "mut": 0.4,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x......?..x....."
+    },
+    "vel": [
+     0.85,
+     0.08
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.25,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.75,
+     0.1
+    ],
+    "acc": [
+     12
+    ],
+    "jit": 6.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "by_velocity",
+    "nudge": 11
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.35,
+     "sync": 0.6
+    },
+    "vel": [
+     0.45,
+     0.25
+    ],
+    "acc": [],
+    "jit": 12.0,
+    "drift": "pink",
+    "rat": 0.1,
+    "pf": [
+     0.15,
+     0.7
+    ],
+    "sel": "random_weighted",
+    "akufen": 1
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.3,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.1
+    ],
+    "acc": [],
+    "jit": 15.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.3
+    ],
+    "sel": "random_weighted",
+    "excerpt": 1
+   }
+  ]
+ },
+ {
+  "name": "Markov Ghost Rims",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Markov",
+  "bpm": 120,
+  "swing": 58,
+  "every": 2,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "markov",
+     "learn": "x..x..x...x..x..",
+     "temp": 0.8
+    },
+    "vel": [
+     0.6,
+     0.25
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.2,
+      0.3,
+      1,
+      0.3,
+      0.2,
+      0.3,
+      1,
+      0.3,
+      0.2,
+      0.3,
+      1,
+      0.3,
+      0.2,
+      0.3,
+      1,
+      0.3
+     ]
+    },
+    "vel": [
+     0.5,
+     0.18
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.08,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto",
+    "fill": [
+     8,
+     16
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Recurrence Ghosts",
+  "bank": "C \u00b7 Clicks & Cuts",
+  "family": "Bitwig Occurrence/Recurrence-style",
+  "bpm": 122,
+  "swing": 55,
+  "every": 8,
+  "mut": 0.12,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x.x.x..."
+    },
+    "vel": [
+     0.92,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1,
+    "cond": [
+     [
+      10,
+      4,
+      4
+     ]
+    ]
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.3,
+      0.3,
+      1,
+      0.3,
+      0.3,
+      0.3,
+      1,
+      0.3,
+      0.3,
+      0.3,
+      1,
+      0.3,
+      0.3,
+      0.3,
+      1,
+      0.3
+     ]
+    },
+    "vel": [
+     0.5,
+     0.15
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.12,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto",
+    "rep": {
+     "n": 3,
+     "pace": 0.4,
+     "velEnd": 0.4
+    },
+    "repSteps": [
+     15
+    ]
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "...x...x.....x.."
+    },
+    "vel": [
+     0.62,
+     0.12
+    ],
+    "acc": [
+     13
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 120,
+    "len": 7,
+    "g": {
+     "t": "pat",
+     "s": "x..x.x."
+    },
+    "vel": [
+     0.55,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto",
+    "cond": [
+     [
+      0,
+      1,
+      8
+     ],
+     [
+      0,
+      5,
+      8
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Prime Lattice",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Polymetric techno (Monolake)",
+  "bpm": 130,
+  "swing": 50,
+  "every": 16,
+  "mut": 0.12,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.02
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "xxxxxxxxxxxxxxxx"
+    },
+    "vel": [
+     0.5,
+     0.08
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 3,
+    "g": {
+     "t": "pat",
+     "s": "x.."
+    },
+    "vel": [
+     0.55,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "pat",
+     "s": ".x..x"
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [
+     1
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.05,
+    "pf": [
+     0.4,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x."
+    },
+    "vel": [
+     0.4,
+     0.1
+    ],
+    "acc": [],
+    "jit": 15.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.8
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 44,
+    "g": {
+     "t": "pat",
+     "s": "x..........................................."
+    },
+    "vel": [
+     0.4,
+     0.15
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.6
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Polymeter Drift",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "low per-bar entropy, high long-scale novelty",
+  "bpm": 120,
+  "swing": 55,
+  "every": 8,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      0.5,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0.5,
+      0,
+      0.5,
+      0,
+      0,
+      0
+     ]
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.6,
+     0.05
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto",
+    "ghost": 0.12
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 10,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..."
+    },
+    "vel": [
+     0.65,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.x..x."
+    },
+    "vel": [
+     0.55,
+     0.06
+    ],
+    "acc": [
+     0,
+     5
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.25,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 4.0,
+    "drift": "white",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.4
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Polymeter 16/12/10 Kitchen",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Polymeter",
+  "bpm": 127,
+  "swing": 52,
+  "every": 15,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.85,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x..."
+    },
+    "vel": [
+     0.7,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.06,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "by_metric"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 10,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.x.."
+    },
+    "vel": [
+     0.5,
+     0.15
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.3,
+     0.9
+    ],
+    "sel": "round_robin",
+    "ghost": 0.15
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.55,
+     0.1
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.04,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "round_robin"
+   }
+  ]
+ },
+ {
+  "name": "Prime Factor",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "NR-style (binary arithmetic)",
+  "bpm": 125,
+  "swing": 53,
+  "every": 8,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.04
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.xx..x..x."
+    },
+    "vel": [
+     0.5,
+     0.18
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "...x....x.x..x.."
+    },
+    "vel": [
+     0.65,
+     0.12
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "......x........x"
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.4,
+     0.8
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Clapping Phase",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Phase",
+  "bpm": 126,
+  "swing": 50,
+  "every": 6,
+  "mut": 0.0,
+  "lanes": [
+   {
+    "role": "Rim",
+    "res": 280,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "xxx.xx.x.xx."
+    },
+    "vel": [
+     0.75,
+     0.06
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 280,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "xxx.xx.x.xx."
+    },
+    "vel": [
+     0.7,
+     0.08
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "by_velocity",
+    "rotEvery": 6
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.85,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   }
+  ]
+ },
+ {
+  "name": "Tape Drift (continuous phase)",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Phase",
+  "bpm": 120,
+  "swing": 50,
+  "every": 16,
+  "mut": 0.1,
+  "lanes": [
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x..x..."
+    },
+    "vel": [
+     0.6,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.03,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "round_robin",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x..x..."
+    },
+    "vel": [
+     0.55,
+     0.12
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.02,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "round_robin",
+    "phase": 6
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxx?"
+    },
+    "vel": [
+     0.85,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   }
+  ]
+ },
+ {
+  "name": "Additive Woods",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Additive",
+  "bpm": 128,
+  "swing": 52,
+  "every": 4,
+  "mut": 0.0,
+  "lanes": [
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "x.x.x.x."
+    },
+    "vel": [
+     0.6,
+     0.12
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "by_metric",
+    "lens": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     7,
+     6,
+     5,
+     4
+    ],
+    "lensEvery": 4,
+    "pitch": [
+     0,
+     1,
+     7
+    ]
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.85,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.5,
+     0.15
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.2,
+     0.95
+    ],
+    "sel": "round_robin",
+    "ghost": 0.2
+   }
+  ]
+ },
+ {
+  "name": "Quintuplet Rain (5:4)",
+  "bank": "D \u00b7 Polymeter & Phase",
+  "family": "Polyrhythm",
+  "bpm": 120,
+  "swing": 50,
+  "every": 8,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Hat",
+    "res": 168,
+    "len": 20,
+    "g": {
+     "t": "pat",
+     "s": "x.x.xx.x.xx.x.xx.x.x"
+    },
+    "vel": [
+     0.5,
+     0.18
+    ],
+    "acc": [
+     0,
+     5,
+     10,
+     15
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.4,
+     0.95
+    ],
+    "sel": "round_robin"
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.85,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 840,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": ".?.?.?.?"
+    },
+    "vel": [
+     0.7,
+     0.12
+    ],
+    "acc": [
+     1
+    ],
+    "jit": 3.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "by_velocity"
+   }
+  ]
+ },
+ {
+  "name": "Standard Bell Ritual",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Timeline",
+  "bpm": 122,
+  "swing": 50,
+  "every": 8,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Rim",
+    "res": 280,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x.x.xx.x.x.x"
+    },
+    "vel": [
+     0.8,
+     0.08
+    ],
+    "acc": [
+     0,
+     7
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xx?x"
+    },
+    "vel": [
+     0.85,
+     0.06
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 280,
+    "len": 12,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.9,
+      0.5,
+      0.7,
+      0.9,
+      0.5,
+      0.7,
+      0.9,
+      0.5,
+      0.7,
+      0.9,
+      0.5,
+      0.7
+     ]
+    },
+    "vel": [
+     0.45,
+     0.18
+    ],
+    "acc": [
+     0,
+     3,
+     6,
+     9
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.35,
+     0.9
+    ],
+    "sel": "round_robin",
+    "swingT": [
+     27,
+     33,
+     40
+    ]
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 280,
+    "len": 24,
+    "g": {
+     "t": "prob",
+     "v": [
+      0,
+      0.3,
+      0,
+      0.3,
+      0,
+      0,
+      0.3,
+      0,
+      0.3,
+      0,
+      0.3,
+      0,
+      0,
+      0.3,
+      0,
+      0.3,
+      0,
+      0,
+      0.3,
+      0,
+      0.3,
+      0,
+      0.3,
+      0
+     ]
+    },
+    "vel": [
+     0.55,
+     0.2
+    ],
+    "acc": [],
+    "jit": 6.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.15,
+     0.5
+    ],
+    "sel": "by_metric",
+    "pitch": [
+     0,
+     -1,
+     6
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Clave Family Drift",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Timeline",
+  "bpm": 124,
+  "swing": 54,
+  "every": 8,
+  "mut": 0.15,
+  "lanes": [
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x...x.x..."
+    },
+    "vel": [
+     0.78,
+     0.06
+    ],
+    "acc": [
+     0,
+     12
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1,
+    "clave": 1
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "x3x3"
+    },
+    "vel": [
+     0.85,
+     0.08
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 420,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x2xx2x2xx2x2x2xx"
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [
+     0,
+     3,
+     6
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.25,
+     0.85
+    ],
+    "sel": "by_velocity"
+   },
+   {
+    "role": "Texture",
+    "res": 420,
+    "len": 64,
+    "g": {
+     "t": "pois",
+     "rate": 0.125,
+     "gap": 8,
+     "slots": [
+      7
+     ]
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [],
+    "jit": 10.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.4
+    ],
+    "sel": "random_weighted"
+   }
+  ]
+ },
+ {
+  "name": "Kotekan Dishes",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Interlock",
+  "bpm": 118,
+  "swing": 50,
+  "every": 4,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": ".x.xx.x.x.xx.x.x"
+    },
+    "vel": [
+     0.62,
+     0.12
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "by_metric",
+    "pitch": [
+     0,
+     2
+    ]
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "not",
+     "of": 0,
+     "take": 0.5
+    },
+    "vel": [
+     0.6,
+     0.12
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.04,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "round_robin"
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "x.x."
+    },
+    "vel": [
+     0.8,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   }
+  ]
+ },
+ {
+  "name": "Krakeb Ambiguity",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Timeline",
+  "bpm": 116,
+  "swing": 50,
+  "every": 8,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Shaker",
+    "res": 280,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x.ox.ox.ox.o"
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [
+     0,
+     6
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "round_robin",
+    "swingT": [
+     0,
+     27,
+     60
+    ],
+    "morph": 16
+   },
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.85,
+     0.06
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "????????"
+    },
+    "vel": [
+     0.45,
+     0.15
+    ],
+    "acc": [
+     1,
+     3,
+     5,
+     7
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.2,
+     0.8
+    ],
+    "sel": "by_velocity",
+    "morphDuck": 1
+   }
+  ]
+ },
+ {
+  "name": "Tihai Cadence Minimal",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Timeline",
+  "bpm": 125,
+  "swing": 55,
+  "every": 4,
+  "mut": 0.25,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 840,
+    "len": 4,
+    "g": {
+     "t": "pat",
+     "s": "xxxx"
+    },
+    "vel": [
+     0.85,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "fixed",
+    "anchor": 1,
+    "khali": {
+     "bar": 2,
+     "of": 4,
+     "mult": 0.3
+    }
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 64,
+    "g": {
+     "t": "tihai",
+     "p": 0.3,
+     "phrase": 4
+    },
+    "vel": [
+     0.7,
+     0.05
+    ],
+    "acc": [],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.3
+    ],
+    "sel": "fixed",
+    "pitch": [
+     0
+    ]
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.4,
+      0,
+      0,
+      0.4,
+      0,
+      0,
+      0.4,
+      0,
+      0,
+      0.4,
+      0,
+      0,
+      0.4,
+      0,
+      0,
+      0
+     ]
+    },
+    "vel": [
+     0.45,
+     0.18
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.08,
+    "pf": [
+     0.2,
+     0.7
+    ],
+    "sel": "random_weighted"
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.2,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.1
+    ],
+    "acc": [],
+    "jit": 8.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.5
+    ],
+    "sel": "random_weighted"
+   }
+  ]
+ },
+ {
+  "name": "Three-Three-Two",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "medium syncopation via asymmetric timeline",
+  "bpm": 118,
+  "swing": 57,
+  "every": 4,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x.x..x..x."
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0,
+     6,
+     12
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.4,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "xxxxxxxx"
+    },
+    "vel": [
+     0.55,
+     0.05
+    ],
+    "acc": [
+     1,
+     3,
+     5,
+     7
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "............x...............?..."
+    },
+    "vel": [
+     0.75,
+     0.05
+    ],
+    "acc": [
+     12,
+     28
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.2,
+     0.95
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.8,
+     "sync": 0.0
+    },
+    "vel": [
+     0.35,
+     0.06
+    ],
+    "acc": [
+     0,
+     3,
+     6,
+     10,
+     12
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.4,
+     0.95
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Bossa Dust",
+  "bank": "E \u00b7 Timelines & Interlock",
+  "family": "Euclidean",
+  "bpm": 122,
+  "swing": 54,
+  "every": 8,
+  "mut": 0.15,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.04
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x...x.."
+    },
+    "vel": [
+     0.7,
+     0.12
+    ],
+    "acc": [
+     3,
+     11
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "auto",
+    "ghost": 0.08
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.55,
+     "sync": 0.2
+    },
+    "vel": [
+     0.55,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 140,
+    "len": 12,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.7,
+      0,
+      0.7,
+      0,
+      0.7,
+      0.7,
+      0,
+      0.7,
+      0,
+      0.7,
+      0.7,
+      0
+     ]
+    },
+    "vel": [
+     0.4,
+     0.15
+    ],
+    "acc": [
+     0,
+     6
+    ],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.4,
+     0.8
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Carved Break",
+  "bank": "F \u00b7 Broken & Swung",
+  "family": "Polymetric / broken techno (Kangding Ray)",
+  "bpm": 128,
+  "swing": 50,
+  "every": 8,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9,
+      0.0,
+      0.0,
+      0.0,
+      0.15,
+      0.0
+     ]
+    },
+    "vel": [
+     0.9,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "........x......."
+    },
+    "vel": [
+     0.85,
+     0.05
+    ],
+    "acc": [
+     8
+    ],
+    "jit": 2.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x.x.x.x.x.x.x."
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 1.0,
+    "drift": null,
+    "rat": 0.05,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "pat",
+     "s": "x.x.."
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.3,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.2,
+    "pf": [
+     0.0,
+     0.3
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Hessle Tumble",
+  "bank": "F \u00b7 Broken & Swung",
+  "family": "UK minimal / bass crossover",
+  "bpm": 132,
+  "swing": 62,
+  "every": 4,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9,
+      0.0,
+      0.0,
+      0.0,
+      0.85,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "vel": [
+     0.9,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.04,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.5,
+      0.0
+     ]
+    },
+    "vel": [
+     0.75,
+     0.12
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.3,
+      0.8,
+      1.0,
+      0.3,
+      0.3,
+      0.8,
+      1.0,
+      0.5,
+      0.3,
+      0.8,
+      1.0,
+      0.3,
+      0.6,
+      0.8,
+      1.0,
+      0.3
+     ]
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.06,
+    "pf": [
+     0.4,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 280,
+    "len": 6,
+    "g": {
+     "t": "pat",
+     "s": "x.xx.x"
+    },
+    "vel": [
+     0.55,
+     0.2
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.85
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.15,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.15,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.15
+     ]
+    },
+    "vel": [
+     0.55,
+     0.15
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.1,
+    "pf": [
+     0.0,
+     0.4
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Broken Swing",
+  "bank": "F \u00b7 Broken & Swung",
+  "family": "medium syncopation, strong swing, moderate entropy",
+  "bpm": 132,
+  "swing": 60,
+  "every": 4,
+  "mut": 0.4,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "prob",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.3,
+      0,
+      0,
+      0.7,
+      0,
+      0,
+      0,
+      0.2,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.4,
+      0,
+      0,
+      0,
+      0.6,
+      0,
+      0,
+      0.3,
+      0,
+      0
+     ]
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0,
+     16
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.1,
+     1.0
+    ],
+    "sel": "auto",
+    "lockDown": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.85,
+     0.03
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.85,
+     "sync": 0.1
+    },
+    "vel": [
+     0.55,
+     0.06
+    ],
+    "acc": [
+     0,
+     2,
+     4,
+     6,
+     8,
+     10,
+     12,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.35,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "markov",
+     "learn": "...x..x.x..x...x",
+     "temp": 0.9
+    },
+    "vel": [
+     0.6,
+     0.08
+    ],
+    "acc": [
+     7,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.06,
+    "pf": [
+     0.15,
+     0.75
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.25,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.4,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 4.0,
+    "drift": "white",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.4
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Dice Measure",
+  "bank": "F \u00b7 Broken & Swung",
+  "family": "Metric-weight / Vermona-style",
+  "bpm": 118,
+  "swing": 58,
+  "every": 1,
+  "mut": 0.35,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1,
+      0.05,
+      0.1,
+      0.05,
+      1,
+      0.05,
+      0.1,
+      0.05,
+      1,
+      0.05,
+      0.1,
+      0.05,
+      1,
+      0.05,
+      0.1,
+      0.05
+     ]
+    },
+    "vel": [
+     0.9,
+     0.06
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.95,
+     1.0
+    ],
+    "sel": "auto",
+    "lockDown": 1,
+    "dice": "bar"
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.05,
+      0.1,
+      0.15,
+      0.1,
+      0.9,
+      0.1,
+      0.15,
+      0.1,
+      0.05,
+      0.1,
+      0.15,
+      0.1,
+      0.9,
+      0.1,
+      0.15,
+      0.1
+     ]
+    },
+    "vel": [
+     0.7,
+     0.18
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.4,
+     1.0
+    ],
+    "sel": "auto",
+    "dice": "bar"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.45,
+      0.45,
+      0.8,
+      0.45,
+      0.45,
+      0.45,
+      0.8,
+      0.45,
+      0.45,
+      0.45,
+      0.8,
+      0.45,
+      0.45,
+      0.45,
+      0.8,
+      0.45
+     ]
+    },
+    "vel": [
+     0.45,
+     0.25
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 6.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.4,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 140,
+    "len": 12,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3
+     ]
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [
+     0,
+     6
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.3,
+     0.9
+    ],
+    "sel": "auto",
+    "dice": "bar"
+   }
+  ]
+ },
+ {
+  "name": "Deja Vu Coin",
+  "bank": "F \u00b7 Broken & Swung",
+  "family": "Marbles-style",
+  "bpm": 122,
+  "swing": 52,
+  "every": 5,
+  "mut": 0.3,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "x.x.x.x."
+    },
+    "vel": [
+     0.9,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "alt",
+     "of": 0
+    },
+    "vel": [
+     0.55,
+     0.2
+    ],
+    "acc": [
+     2,
+     6
+    ],
+    "jit": 3.0,
+    "drift": "brown",
+    "rat": 0.02,
+    "pf": [
+     0.4,
+     0.8
+    ],
+    "sel": "auto",
+    "velMul": 0.6
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.65,
+      0.65,
+      0.65,
+      0.65,
+      0.65
+     ]
+    },
+    "vel": [
+     0.45,
+     0.22
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto",
+    "mem": 0.85
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.4,
+      0.4,
+      0.4,
+      0.4,
+      0.4,
+      0.4,
+      0.4
+     ]
+    },
+    "vel": [
+     0.5,
+     0.12
+    ],
+    "acc": [
+     0,
+     3
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto",
+    "mem": 1.0
+   }
+  ]
+ },
+ {
+  "name": "Topograph Dust",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Grids-style",
+  "bpm": 124,
+  "swing": 54,
+  "every": 8,
+  "mut": 0.15,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      1,
+      0,
+      0.1,
+      0,
+      1,
+      0,
+      0.25,
+      0,
+      1,
+      0,
+      0.15,
+      0.1,
+      1,
+      0,
+      0.3,
+      0
+     ]
+    },
+    "vel": [
+     0.9,
+     0.05
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "lockDown": 1,
+    "chaos": 0.2
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0,
+      0.1,
+      0.2,
+      0,
+      0.1,
+      0.3,
+      0,
+      0.45,
+      0,
+      0.15,
+      0.3,
+      0,
+      0.6,
+      0,
+      0.2,
+      0.1
+     ]
+    },
+    "vel": [
+     0.7,
+     0.15
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto",
+    "chaos": 0.2
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "prob",
+     "v": [
+      0.2,
+      0.3,
+      0.95,
+      0.3,
+      0.2,
+      0.35,
+      0.95,
+      0.4,
+      0.2,
+      0.3,
+      0.95,
+      0.3,
+      0.25,
+      0.4,
+      0.95,
+      0.5
+     ]
+    },
+    "vel": [
+     0.55,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto",
+    "chaos": 0.2
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.0625,
+     "gap": 8,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 10.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.5
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Shift Register Rims",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Turing-style",
+  "bpm": 120,
+  "swing": 50,
+  "every": 2,
+  "mut": 0.25,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "reg",
+     "id": "A",
+     "len": 7,
+     "taps": [
+      1
+     ],
+     "p": 1
+    },
+    "vel": [
+     0.65,
+     0.1
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 7,
+    "g": {
+     "t": "reg",
+     "id": "A",
+     "len": 7,
+     "taps": [
+      2,
+      4
+     ],
+     "p": 0.8
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 5,
+    "g": {
+     "t": "reg",
+     "id": "B",
+     "len": 5,
+     "taps": [
+      4
+     ],
+     "p": 1
+    },
+    "vel": [
+     0.5,
+     0.15
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Pulse Garden",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "T-1-style",
+  "bpm": 126,
+  "swing": 56,
+  "every": 4,
+  "mut": 0.2,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.04
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 13,
+    "g": {
+     "t": "pat",
+     "s": "x..x.x..x.x.."
+    },
+    "vel": [
+     0.65,
+     0.12
+    ],
+    "acc": [
+     0,
+     5
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.06,
+    "pf": [
+     0.75,
+     1.0
+    ],
+    "sel": "auto",
+    "rotWalk": {
+     "mu": 0,
+     "sigma": 0.6,
+     "theta": 0.3
+    }
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.x.x..x.x."
+    },
+    "vel": [
+     0.55,
+     0.18
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.1,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto",
+    "rep": {
+     "n": 3,
+     "pace": -0.3,
+     "velEnd": 0.5
+    }
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 168,
+    "len": 10,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..."
+    },
+    "vel": [
+     0.6,
+     0.15
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "auto",
+    "pitch": [
+     0,
+     6
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Rule 184 Shuffle",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "CA",
+  "bpm": 128,
+  "swing": 53,
+  "every": 2,
+  "mut": 0.5,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.03
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "ca",
+     "rule": 184,
+     "init": "x.xx..x.x..xx.x.",
+     "every": 2
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "ca",
+     "rule": 90,
+     "init": "seed",
+     "every": 4,
+     "xor": "..x...x...x...x."
+    },
+    "vel": [
+     0.35,
+     0.15
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     0.7
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.....x....x"
+    },
+    "vel": [
+     0.62,
+     0.1
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Elastic Evolver",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Evolutionary",
+  "bpm": 126,
+  "swing": 55,
+  "every": 4,
+  "mut": 0.35,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Snare",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "....x.......x..."
+    },
+    "vel": [
+     0.72,
+     0.1
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.85,
+     1.0
+    ],
+    "sel": "auto",
+    "maxDrift": 2,
+    "phase": 0
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "..x...x...x...x."
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto",
+    "maxDrift": 4
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x...x.."
+    },
+    "vel": [
+     0.6,
+     0.15
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto",
+    "maxDrift": 2
+   }
+  ]
+ },
+ {
+  "name": "Walking Rotations",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Walk",
+  "bpm": 130,
+  "swing": 50,
+  "every": 4,
+  "mut": 0.4,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x.x.x.xx.x.x.xx."
+    },
+    "vel": [
+     0.5,
+     0.18
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.04,
+    "pf": [
+     0.7,
+     1.0
+    ],
+    "sel": "auto",
+    "rotWalk": {
+     "mu": 2,
+     "sigma": 1,
+     "theta": 0.3
+    }
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": ".x....x.....x..."
+    },
+    "vel": [
+     0.62,
+     0.12
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.9,
+     1.0
+    ],
+    "sel": "auto",
+    "kWalk": {
+     "lo": 2,
+     "hi": 5
+    }
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "xx.xx.xx.xx.xx.x"
+    },
+    "vel": [
+     0.35,
+     0.2
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.4,
+     0.8
+    ],
+    "sel": "auto",
+    "drunk": 1
+   }
+  ]
+ },
+ {
+  "name": "Sieve Minimal",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Xenakis sieve",
+  "bpm": 123,
+  "swing": 52,
+  "every": 8,
+  "mut": 0.12,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.9,
+     0.03
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 140,
+    "len": 24,
+    "g": {
+     "t": "pat",
+     "s": ".x....xx.....xx....x..x."
+    },
+    "vel": [
+     0.6,
+     0.12
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "xx.x.xxx.x.xxx.x"
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.6,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Fibonacci Bells",
+  "bank": "G \u00b7 Generative Engines",
+  "family": "Grammar",
+  "bpm": 118,
+  "swing": 50,
+  "every": 16,
+  "mut": 0.05,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x."
+    },
+    "vel": [
+     0.88,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 64,
+    "g": {
+     "t": "pat",
+     "s": "x.xx.x.xx.xx.x.xx.x.xx.xx.x.xx.xx.x.xx.x.xx.xx.x.xx.x.xx.xx.x.xx"
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [],
+    "jit": 5.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.35,
+     0.7
+    ],
+    "sel": "auto",
+    "pitch": [
+     0,
+     1,
+     6
+    ]
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "markov",
+     "learn": "x.....x...x.....",
+     "temp": 0.6
+    },
+    "vel": [
+     0.6,
+     0.15
+    ],
+    "acc": [
+     4,
+     12
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.8,
+     1.0
+    ],
+    "sel": "auto",
+    "lockDown": 1
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.15,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.4,
+     0.2
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Cloud Percussion",
+  "bank": "H \u00b7 Sparse & Chaos",
+  "family": "Poisson / Hawkes (Xenakis cloud)",
+  "bpm": 112,
+  "swing": 50,
+  "every": 1,
+  "mut": 0.6,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x....x....x....."
+    },
+    "vel": [
+     0.85,
+     0.05
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Shaker",
+    "res": 105,
+    "len": 32,
+    "g": {
+     "t": "hawkes",
+     "p0": 0.06,
+     "a": 0.35,
+     "tau": 1.5,
+     "max": 5
+    },
+    "vel": [
+     0.35,
+     0.25
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.6,
+     "gap": 0,
+     "slots": "metric"
+    },
+    "vel": [
+     0.5,
+     0.25
+    ],
+    "acc": [],
+    "jit": 6.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     1.0
+    ],
+    "sel": "auto",
+    "pitch": [
+     0,
+     -1,
+     6
+    ]
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.17,
+     "gap": 3,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.35,
+     0.2
+    ],
+    "acc": [],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     1.0
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Dust Pulse",
+  "bank": "H \u00b7 Sparse & Chaos",
+  "family": "low density, low syncopation, high velocity/timbre variance",
+  "bpm": 112,
+  "swing": 55,
+  "every": 8,
+  "mut": 0.25,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 32,
+    "g": {
+     "t": "pat",
+     "s": "x.......................x......."
+    },
+    "vel": [
+     0.9,
+     0.04
+    ],
+    "acc": [
+     0,
+     16
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.3,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x..x..x..x..x..."
+    },
+    "vel": [
+     0.5,
+     0.12
+    ],
+    "acc": [
+     2,
+     10
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.4,
+     1.0
+    ],
+    "sel": "auto",
+    "rotEvery": 8
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "...........x...."
+    },
+    "vel": [
+     0.7,
+     0.06
+    ],
+    "acc": [
+     12
+    ],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.5,
+     0.9
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 280,
+    "len": 24,
+    "g": {
+     "t": "pat",
+     "s": "x..x..............?..?.."
+    },
+    "vel": [
+     0.55,
+     0.1
+    ],
+    "acc": [
+     0,
+     7
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.2,
+     0.8
+    ],
+    "sel": "auto",
+    "pitch": [
+     0,
+     6
+    ]
+   },
+   {
+    "role": "Texture",
+    "res": 840,
+    "len": 32,
+    "g": {
+     "t": "pois",
+     "rate": 0.25,
+     "gap": 4,
+     "slots": [
+      0
+     ]
+    },
+    "vel": [
+     0.5,
+     0.12
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 5.0,
+    "drift": "white",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.6
+    ],
+    "sel": "auto"
+   }
+  ]
+ },
+ {
+  "name": "Anchored Chaos",
+  "bank": "H \u00b7 Sparse & Chaos",
+  "family": "max entropy but anchored",
+  "bpm": 128,
+  "swing": 52,
+  "every": 2,
+  "mut": 0.7,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.95,
+     0.0
+    ],
+    "acc": [
+     0,
+     4,
+     8,
+     12
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     0.98,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 420,
+    "len": 8,
+    "g": {
+     "t": "pat",
+     "s": ".x.x.x.x"
+    },
+    "vel": [
+     0.65,
+     0.03
+    ],
+    "acc": [
+     1,
+     3,
+     5,
+     7
+    ],
+    "jit": 1.0,
+    "drift": "pink",
+    "rat": 0.0,
+    "pf": [
+     0.95,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.45,
+     "sync": 0.9
+    },
+    "vel": [
+     0.55,
+     0.12
+    ],
+    "acc": [],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.08,
+    "pf": [
+     0.3,
+     0.6
+    ],
+    "sel": "auto",
+    "dice": "pass"
+   },
+   {
+    "role": "Tom/Bell",
+    "res": 140,
+    "len": 12,
+    "g": {
+     "t": "pat",
+     "s": "x.x..x.x..x."
+    },
+    "vel": [
+     0.55,
+     0.12
+    ],
+    "acc": [
+     0,
+     7
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.05,
+    "pf": [
+     0.25,
+     0.7
+    ],
+    "sel": "auto",
+    "rotWalk": {
+     "mu": 0,
+     "sigma": 1.2,
+     "theta": 0.2
+    },
+    "pitch": [
+     0,
+     -1,
+     6
+    ]
+   },
+   {
+    "role": "Shaker",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.5,
+     "sync": 0.6
+    },
+    "vel": [
+     0.4,
+     0.1
+    ],
+    "acc": [],
+    "jit": 4.0,
+    "drift": "pink",
+    "rat": 0.02,
+    "pf": [
+     0.4,
+     0.6
+    ],
+    "sel": "auto",
+    "dice": "pass"
+   }
+  ]
+ },
+ {
+  "name": "Infinity Keeper",
+  "bank": "H \u00b7 Sparse & Chaos",
+  "family": "Playbeat/XO-style (generate-per-loop + lane locks + capture)",
+  "bpm": 130,
+  "swing": 52,
+  "every": 2,
+  "mut": 0.6,
+  "lanes": [
+   {
+    "role": "Kick",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pat",
+     "s": "x...x...x...x..."
+    },
+    "vel": [
+     0.92,
+     0.04
+    ],
+    "acc": [
+     0,
+     8
+    ],
+    "jit": 0.0,
+    "drift": null,
+    "rat": 0.0,
+    "pf": [
+     1.0,
+     1.0
+    ],
+    "sel": "auto",
+    "anchor": 1
+   },
+   {
+    "role": "Hat",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.6,
+     "sync": 0.3
+    },
+    "vel": [
+     0.5,
+     0.2
+    ],
+    "acc": [
+     2,
+     6,
+     10,
+     14
+    ],
+    "jit": 3.0,
+    "drift": "pink",
+    "rat": 0.08,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "auto"
+   },
+   {
+    "role": "Rim",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "metric",
+     "d": 0.35,
+     "sync": 0.5
+    },
+    "vel": [
+     0.6,
+     0.15
+    ],
+    "acc": [],
+    "jit": 2.0,
+    "drift": "pink",
+    "rat": 0.03,
+    "pf": [
+     0.5,
+     1.0
+    ],
+    "sel": "random_weighted"
+   },
+   {
+    "role": "Texture",
+    "res": 210,
+    "len": 16,
+    "g": {
+     "t": "pois",
+     "rate": 0.15,
+     "gap": 2,
+     "slots": [
+      0,
+      8
+     ]
+    },
+    "vel": [
+     0.45,
+     0.2
+    ],
+    "acc": [
+     0
+    ],
+    "jit": 12.0,
+    "drift": "brown",
+    "rat": 0.0,
+    "pf": [
+     0.0,
+     0.4
+    ],
+    "sel": "auto"
+   }
+  ]
+ }
+]

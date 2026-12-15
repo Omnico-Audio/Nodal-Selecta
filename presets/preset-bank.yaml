@@ -1,0 +1,4737 @@
+version: 1
+presets:
+- bank: A · Anchored Minimal
+  source: 02-genre-corpus.md
+  name: Axis Tick
+  family: Detroit minimal techno (Hood)
+  tempo_hint: 132
+  swing: 52
+  bars_before_mutation: 16
+  mutation_rate: 0.15
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 32
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 16
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 32-step loop with two Kick slices round-robin per bar = Hood's alternating high/low kick pitch (sourced). Never mutates.
+  - role: Hat
+    generator: fixed('..x...x...x...x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.95
+    - 1.0
+    velocity:
+      mean: 0.75
+      spread: 0.05
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Ticking offbeat. Mutation target = slice decay walk (Daniel Bell's close/open hat trick).
+  - role: Hat
+    generator: probmap([0.6,0.15,0,0.15,0.6,0.15,0,0.15,0.6,0.15,0,0.15,0.6,0.15,0,0.15])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.0
+    - 0.8
+    velocity:
+      mean: 0.35
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1.5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Quiet 16th ticker that surfaces and recedes; floor 0 lets it vanish for 16 bars.
+  - role: Rim
+    generator: fixed('....x.......x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.0
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.08
+      accent_steps:
+      - 12
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Backbeat rim that is either fully present or absent for long stretches (mute-style mutation, not per-hit randomness).
+  - role: Tom/Bell
+    generator: fixed('x..x..x.........')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.0
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: 'Ride/transition slot: at mutation boundaries this lane enters for 1-2 bars (Hood uses rides for transitions).'
+- bank: A · Anchored Minimal
+  source: 02-genre-corpus.md
+  name: Ping Pong Click
+  family: Berlin minimal (M_nus era)
+  tempo_hint: 127
+  swing: 53
+  bars_before_mutation: 8
+  mutation_rate: 0.25
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.02
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Clicky tight kick.
+  - role: Rim
+    generator: fixed('..x..x....x..x..')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.05
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.06
+    notes: The bouncy syncopated hook; pan alternation recommended (inferred).
+  - role: Hat
+    generator: probmap([0.4,0.3,1,0.3,0.4,0.3,1,0.3,0.4,0.3,1,0.3,0.4,0.3,1,0.3])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.15
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.03
+    notes: Clicky 16ths with offbeat certainty; mutation = decay walk.
+  - role: Snare
+    generator: fixed('....x.......x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.05
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Small clap.
+  - role: Tom/Bell
+    generator: euclid(2,7,rot=1)
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.2
+    - 0.6
+    velocity:
+      mean: 0.4
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: 7-step ping against the hook.
+- bank: A · Anchored Minimal
+  source: 02-genre-corpus.md
+  name: Quiet Intensity
+  family: Japanese minimal
+  tempo_hint: 129
+  swing: 52
+  bars_before_mutation: 32
+  mutation_rate: 0.1
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.8
+      spread: 0.01
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Light, precise.
+  - role: Hat
+    generator: fixed('.xx..xx..xx..xx.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.04
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 0.5
+      drift: none
+    ratchet_prob: 0.0
+    notes: Tight hat pair, finely graded accents ('mechanically well-produced', sourced).
+  - role: Tom/Bell
+    generator: euclid(3,7,rot=0)
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.35
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0.5
+      drift: none
+    ratchet_prob: 0.0
+    notes: Quiet metallic bell on a 7-cycle.
+  - role: Rim
+    generator: probmap([0.9,0,0.4,0,0])
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.3
+    - 0.8
+    velocity:
+      mean: 0.38
+      spread: 0.05
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0.5
+      drift: none
+    ratchet_prob: 0.0
+    notes: 5-cycle rim; 5x7x16 = elongated groove that never literally repeats for 35 bars.
+  - role: Texture
+    generator: fixed('................................................x...............')
+    resolution: 1/16
+    loop_steps: 64
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.5
+    velocity:
+      mean: 0.3
+      spread: 0.05
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Delicate ambience swell.
+- bank: A · Anchored Minimal
+  source: 04-perception-rules.md
+  name: Metronome Heart
+  family: low syncopation, high microtiming
+  tempo_hint: 122
+  swing: 54
+  bars_before_mutation: 8
+  mutation_rate: 0.15
+  target:
+    syncopation: 0.1
+    entropy: 0.2
+    max_swap_distance: 2
+  lanes:
+  - role: Kick
+    generator: fixed_template:four_on_floor
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.97
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.02
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: The clock. Zero jitter so all other lanes' deviations are heard relative to it (rule 14).
+  - role: Hat
+    generator: offbeat_pulse+ghost_16ths
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.35
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.06
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Offbeats locked; ghost 16ths probabilistic. Pink drift at full allowed amplitude carries the 'alive' feel while syncopation stays near zero (Hennig 2011).
+  - role: Shaker
+    generator: straight_16ths_metric_velocity
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.05
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Independent pink drift from hat gives a two-hand micro-flam texture; velocity k=0.6 metric shaping.
+  - role: Rim
+    generator: backbeat_with_laidback_offset
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.125
+    prob_floor_ceiling:
+    - 0.2
+    - 0.95
+    velocity:
+      mean: 0.7
+      spread: 0.05
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Constant +8 ms laid-back offset (systematic microtiming, rule 13) — the main 'feel' carrier.
+- bank: A · Anchored Minimal
+  source: 04-perception-rules.md
+  name: Poumtchak Minimal
+  family: low entropy, high repetition, timbral motion
+  tempo_hint: 126
+  swing: 53
+  bars_before_mutation: 16
+  mutation_rate: 0.1
+  target:
+    syncopation: 0.08
+    entropy: 0.12
+    max_swap_distance: 2
+  lanes:
+  - role: Kick
+    generator: fixed_template:four_on_floor
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.99
+    - 1.0
+    velocity:
+      mean: 0.95
+      spread: 0.01
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: '''Poum''.'
+  - role: Hat
+    generator: offbeat_lock
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.97
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.04
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: '''Tchak''. Complementarity 1.0 with kick (Zeiner-Henriksen).'
+  - role: Shaker
+    generator: 16ths_metric_velocity_slow_sample_rotation
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.75
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.35
+      spread: 0.04
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Variation comes from cycling between analyser ''Shaker'' slices every 8 bars, not rhythm — Butler''s ''Moaner'' principle: fixed rhythm, moving timbre.'
+  - role: Rim
+    generator: single_displaced_hit
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.0625
+    prob_floor_ceiling:
+    - 0.5
+    - 0.95
+    velocity:
+      mean: 0.7
+      spread: 0.03
+      accent_steps:
+      - 11
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: One hit per bar; mutation only rotates it by ±1 step (displacement dissonance, rule 21).
+- bank: A · Anchored Minimal
+  source: 02-genre-corpus.md
+  name: Chain Reaction Hiss
+  family: Basic Channel / Chain Reaction dub techno
+  tempo_hint: 122
+  swing: 51
+  bars_before_mutation: 32
+  mutation_rate: 0.1
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.8
+      spread: 0.02
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Round, soft kick; pick the lowest-centroid Kick slice.
+  - role: Hat
+    generator: fixed('..x...x...x...x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.95
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.04
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Off-beat open hat, low-cut (sourced). Choose longest-decay Hat slice.
+  - role: Hat
+    generator: probmap([0,0,0,0,0,0.7,0,0,0,0.3,0,0,0,0.7,0,0.3])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.8
+    velocity:
+      mean: 0.22
+      spread: 0.06
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: '''Echo ghosts'' = dotted-8th (+3 step) repeats of the offbeat hat at ~35% velocity; fakes delay feedback without FX (inferred).'
+  - role: Rim
+    generator: fixed('............x...................')
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.3
+    - 0.7
+    velocity:
+      mean: 0.45
+      spread: 0.08
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Rim on beat 4 every other bar ('snare on every other downbeat', adapted from source).
+  - role: Shaker
+    generator: probmap([0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.1
+    - 0.6
+    velocity:
+      mean: 0.2
+      spread: 0.08
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Hiss bed. Very quiet: you feel it more than hear it.'
+  - role: Texture
+    generator: fixed('x...............................................................')
+    resolution: 1/16
+    loop_steps: 64
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.1
+    - 0.4
+    velocity:
+      mean: 0.3
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 15
+      drift: brown
+    ratchet_prob: 0.0
+    notes: One vinyl/noise swell per 4 bars at most; the 'thawing ice' atmosphere.
+- bank: A · Anchored Minimal
+  source: 03-tools-and-ux.md
+  name: Fourth Iteration
+  family: Elektron-TRC-style
+  tempo_hint: 128
+  swing: 50
+  bars_before_mutation: 16
+  mutation_rate: 0.05
+  lanes:
+  - role: Kick
+    generator: manual 4/4; step 14 cond A:B=4:4 (ghost pickup every 4th bar)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.28
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.95
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 'Cyclic, not random: users prefer ''2 in 4'' conditions over % for structural events.'
+  - role: Rim
+    generator: steps 3,11 prob 0.6; step 7 cond !PRE (plays only if step 3 didn't)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.7
+      spread: 0.1
+      accent_steps:
+      - 11
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: PRE logic keeps hit count stable while placement varies; the UI must draw the dependency arrow.
+  - role: Hat
+    generator: off-beats 2,6,10,14 always; 16ths prob 0.35; ratchet on step 15 cond !NEI(Rim)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.45
+    prob_floor_ceiling:
+    - 0.35
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.15
+    notes: 'Elektronauts tip: ratchet fires only when the neighbour lane''s conditional hit didn''t — fills gaps instead of stacking.'
+  - role: Texture
+    generator: step 0 cond FILL or A:B=1:8
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.06
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Texture only on 8-bar boundary or when Fill is held.
+- bank: B · Micro & Romanian
+  source: 02-genre-corpus.md
+  name: Radio Collage
+  family: Microhouse (Akufen / Isolée)
+  tempo_hint: 124
+  swing: 59
+  bars_before_mutation: 4
+  mutation_rate: 0.35
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Short dry kick; ideally a 'door slam / footstep' field-recorded slice (Akufen's layering, sourced).
+  - role: Snare
+    generator: fixed('............x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Clap/snare on beat 4 only: a lighter, more ''micro'' backbeat.'
+  - role: Hat
+    generator: fixed('..x...x...x...x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.08
+      accent_steps:
+      - 6
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Swung house offbeat.
+  - role: Shaker
+    generator: probmap([0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.4
+      spread: 0.2
+      accent_steps:
+      - 3
+      - 11
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Swing applies here; wide velocity.
+  - role: Rim
+    generator: probmap([0.1,0,0.35,0,0,0.3,0,0.2,0,0.35,0,0,0.3,0,0.2,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.1
+    - 0.6
+    velocity:
+      mean: 0.5
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 7
+      drift: white
+    ratchet_prob: 0.08
+    notes: 'Collage micro-hits: RANDOM slice per hit from Rim pool (''fractions of seconds'' radio cuts, sourced).'
+  - role: Tom/Bell
+    generator: probmap([0,0.25,0,0,0.3,0,0,0.25,0,0,0,0.3,0,0.25,0,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.05
+    - 0.5
+    velocity:
+      mean: 0.45
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 7
+      drift: white
+    ratchet_prob: 0.0
+    notes: Second collage pool; 'never static, always moving' (sourced).
+- bank: B · Micro & Romanian
+  source: 02-genre-corpus.md
+  name: Second Kick Dance
+  family: Perlon / Villalobos minimal house
+  tempo_hint: 126
+  swing: 56
+  bars_before_mutation: 8
+  mutation_rate: 0.25
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.75
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Soft warm electro-ish kick (Dexter, sourced).
+  - role: Kick
+    generator: probmap([0,0,0,0,0,0,0,0.6,0,0.5,0,0,0,0,0,0.4])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.0
+    - 0.8
+    velocity:
+      mean: 0.55
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Second, higher-pitched kick playing around the downbeats, appearing for sections only (sourced).
+  - role: Tom/Bell
+    generator: fixed('x..x..x...x.x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.75
+    prob_floor_ceiling:
+    - 0.5
+    - 0.95
+    velocity:
+      mean: 0.5
+      spread: 0.25
+      accent_steps:
+      - 0
+      - 6
+      - 12
+    microtiming_ms:
+      jitter: 6
+      drift: pink
+    ratchet_prob: 0.03
+    notes: Tresillo (3-3-2) + answer = Latin conga lineage (Villalobos as child conga player, sourced; pattern inferred). Nudge +8 ms late.
+  - role: Tom/Bell
+    generator: euclid(5,12,rot=2)
+    resolution: 1/16T
+    loop_steps: 12
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.7
+    velocity:
+      mean: 0.35
+      spread: 0.2
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Triplet bongo line = 6-against-4 / 'trio' feel (Villalobos mentions trio & waltz meters, sourced).
+  - role: Shaker
+    generator: probmap([0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.35
+      spread: 0.2
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Micro-percussion shakers (sourced); nudge -3 ms early to push.
+  - role: Snare
+    generator: fixed('....x.......x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.0
+    - 0.8
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Distorted claps that enter and leave by section (sourced).
+- bank: B · Micro & Romanian
+  source: 02-genre-corpus.md
+  name: Sunwaves Surface
+  family: Romanian minimal (rominimal)
+  tempo_hint: 123
+  swing: 58
+  bars_before_mutation: 8
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: probmap([1,0,0,0,1,0,0,0,0.92,0,0,0,1,0,0,0.08])
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Occasional dropped beat 3 (one-bar breath) and rare 'a-1' pickup (inferred idiom).
+  - role: Shaker
+    generator: probmap([0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.75
+    prob_floor_ceiling:
+    - 0.55
+    - 1.0
+    velocity:
+      mean: 0.38
+      spread: 0.12
+      accent_steps:
+      - 3
+      - 7
+      - 11
+      - 15
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: Rolling shaker backbone, velocity ramps into each offbeat-adjacent 16th.
+  - role: Hat
+    generator: probmap([0,0,0.7,0,0,0,1,0,0,0,0.7,0,0,0,1,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.85
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.08
+      accent_steps:
+      - 6
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Offbeat hat that thins on beats 1 and 3.
+  - role: Rim
+    generator: fixed('......x..x....x.....x..x.....x..')
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.3
+    - 0.85
+    velocity:
+      mean: 0.42
+      spread: 0.12
+      accent_steps:
+      - 6
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.04
+    notes: 2-bar call/response rim phrase; surfaces and submerges via prob ceiling walk (inferred core idiom).
+  - role: Tom/Bell
+    generator: euclid(3,9,rot=0)
+    resolution: 1/16T
+    loop_steps: 9
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.2
+    - 0.75
+    velocity:
+      mean: 0.35
+      spread: 0.15
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Triplet woodblock against straight 16ths, 9-step cycle phases slowly.
+  - role: Snare
+    generator: fixed('............x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.35
+    prob_floor_ceiling:
+    - 0.1
+    - 0.6
+    velocity:
+      mean: 0.45
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Sparse clap on 4 only.
+- bank: B · Micro & Romanian
+  source: 02-genre-corpus.md
+  name: Reset Groove
+  family: Minimal deep tech
+  tempo_hint: 124
+  swing: 56
+  bars_before_mutation: 8
+  mutation_rate: 0.35
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.02
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 'Punchy short centred kick (sourced). Mutation: 1-bar kick mute every 16 bars p 0.5 (kickless reset, sourced).'
+  - role: Snare
+    generator: fixed('....x.......x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.1
+      accent_steps:
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Soft clap on 2 & 4, nudged +6 ms (off-grid nudging, sourced).
+  - role: Hat
+    generator: fixed('..x...x...x...x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.95
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.06
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Straight offbeat 909-style hat (sourced).
+  - role: Shaker
+    generator: probmap([0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.35
+      spread: 0.12
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Forward momentum layer.
+  - role: Rim
+    generator: euclid(3,16,rot=3)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.5
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Knocks/clunks around the straight hats (sourced); mutation op rotate +/-1 every 4 bars ('shift positions', sourced).
+  - role: Texture
+    generator: fixed('...........x..................x.................')
+    resolution: 1/16
+    loop_steps: 48
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.4
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Two white-noise hits in a 3-bar sequence: odd phrasing (MusicRadar recipe, sourced).'
+- bank: B · Micro & Romanian
+  source: 02-genre-corpus.md
+  name: Field Minimal Drift
+  family: Microhouse x rominimal (field-recording native)
+  tempo_hint: 122
+  swing: 57
+  bars_before_mutation: 8
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Anchor; Villalobos' 'static rhythmical construction' (sourced).
+  - role: Shaker
+    generator: probmap([0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.4
+    - 0.95
+    velocity:
+      mean: 0.35
+      spread: 0.15
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: Rolling field-recorded shaker bed (leaves, gravel).
+  - role: Rim
+    generator: euclid(5,16,rot=3)
+    resolution: 1/16
+    loop_steps: 15
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.25
+    - 0.8
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.04
+    notes: 15-step loop of a 16-step euclid (truncated) = slow slip; random slice per hit (Akufen collage, sourced).
+  - role: Tom/Bell
+    generator: euclid(3,8,rot=2)
+    resolution: 1/16T
+    loop_steps: 8
+    density: 0.45
+    prob_floor_ceiling:
+    - 0.15
+    - 0.7
+    velocity:
+      mean: 0.38
+      spread: 0.2
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Triplet wood/bell answers.
+  - role: Hat
+    generator: fixed('..x...x...x...x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Offbeat, with decay-walk mutation (Daniel Bell, sourced).
+  - role: Texture
+    generator: fixed('..........x.....................x...............')
+    resolution: 1/16
+    loop_steps: 48
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 0.7
+    velocity:
+      mean: 0.35
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 8
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 3-bar sparse noise accents (MusicRadar recipe, sourced).
+- bank: B · Micro & Romanian
+  source: 04-perception-rules.md
+  name: Sweet Spot
+  family: inverted-U optimum groove
+  tempo_hint: 124
+  swing: 56
+  bars_before_mutation: 4
+  mutation_rate: 0.35
+  target:
+    syncopation: 0.35
+    entropy: 0.4
+    max_swap_distance: 4
+  lanes:
+  - role: Kick
+    generator: four_on_floor+weak_pickups
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.15
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Downbeats locked; 1 extra pickup on steps 3/7/11/15 drawn per phrase to create kick→snare cross-stream syncopation (Witek's instrument-weighted index).
+  - role: Snare
+    generator: backbeat+anticipation_at_phrase_end
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.1
+    - 0.95
+    velocity:
+      mean: 0.8
+      spread: 0.05
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 'Phrase-final anticipations (Sioros 2014: moderate, boundary-placed syncopation beats max syncopation).'
+  - role: Hat
+    generator: euclidean(7,16)+offbeat_lock
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.45
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.05
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Pulse layer excluded from syncopation score (as in Witek/Senn); carries density.
+  - role: Rim
+    generator: markov_order2_metric_context
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.15
+    - 0.8
+    velocity:
+      mean: 0.65
+      spread: 0.08
+      accent_steps:
+      - 3
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: 'Main syncopation contributor; mutation target #1. Weighted edit distance to anchor <= 4.'
+  - role: Texture
+    generator: sparse_phrase_accent
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.04
+    prob_floor_ceiling:
+    - 0.0
+    - 0.5
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 5
+      drift: white
+    ratchet_prob: 0.0
+    notes: At most one wash per 4-bar phrase, on phrase downbeat — marks hypermeter.
+- bank: B · Micro & Romanian
+  source: 05-timelines-and-mapping.md
+  name: Static Party (Villalobos-long)
+  family: Found-sound
+  tempo_hint: 123
+  swing: 56
+  bars_before_mutation: 32
+  mutation_rate: 0.08
+  lanes:
+  - role: Kick
+    generator: four-on-floor
+    resolution: 1/4
+    loop_steps: 4
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.82
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Static construction you can dance to.
+  - role: Shaker
+    generator: 16th carpet with accents on 3rd 16th of each beat
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.3
+    - 0.9
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: round_robin
+    notes: Variety comes from cycling 7 alternatives, not from pattern change.
+  - role: Tom/Bell
+    generator: son-clave-derived 2-bar figure, ornament hits p 0.3, 3 pitch slots
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.18
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps:
+      - 0
+      - 19
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: by_metric
+    notes: Percussive 'voice' loop. Rank walk 1->2->3 over 32 bars (Wishart-style transformation path).
+  - role: Texture
+    generator: 1 accent per 16 bars at anticipation slot
+    resolution: 1/8
+    loop_steps: 128
+    density: 0.01
+    prob_floor_ceiling:
+    - 0.5
+    - 0.5
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 10
+      drift: pink
+    ratchet_prob: 0.0
+    sample_selection: random_weighted
+    notes: A rare event, like the horn sample that appears only a few times.
+- bank: C · Clicks & Cuts
+  source: 02-genre-corpus.md
+  name: Spastik Lattice
+  family: Plastikman / M_nus percussive
+  tempo_hint: 127
+  swing: 50
+  bars_before_mutation: 4
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.02
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Quarter kick; real track filters its lows in bars 1-2 of 4 (sourced) -> use a thinner Kick slice for cond 1:4,2:4.
+  - role: Snare
+    generator: probmap([1,1,1,1,1,0.85,1,1,1,1,1,1,1,0.85,1,1,1,1,1,1,1,0.85,1,1,1,1,1,1,1,0.85,1,1])
+    resolution: 1/32
+    loop_steps: 32
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.05
+      accent_steps:
+      - 0
+      - 16
+    microtiming_ms:
+      jitter: 0.5
+      drift: none
+    ratchet_prob: 0.0
+    notes: Continuous 32nd roll; steps 5 and 21 get nudge +40 ticks (sourced 'delayed sixth 32nd'); cond 3:4 adds extra 32nd after downbeat.
+  - role: Hat
+    generator: fixed('xxxx')
+    resolution: 1/16
+    loop_steps: 4
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.18
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Quarter-bar hat loop with velocity random (sourced); step 3 nudged late to lock to the delayed snare 32nd.
+  - role: Texture
+    generator: fixed('.......x.......x')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.5
+    velocity:
+      mean: 0.3
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Stands in for the reversed open hat just before each half-bar (sourced); quiet (-36 dB in the original).
+  - role: Tom/Bell
+    generator: fixed('...............................x................................')
+    resolution: 1/16
+    loop_steps: 64
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.05
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: Ride fill at end of bar 2 of 4 (sourced); place hit at step 31 of 64-step loop.
+- bank: C · Clicks & Cuts
+  source: 02-genre-corpus.md
+  name: Consumed Feedback
+  family: Plastikman (Consumed era)
+  tempo_hint: 112
+  swing: 58
+  bars_before_mutation: 16
+  mutation_rate: 0.1
+  lanes:
+  - role: Kick
+    generator: fixed('x.......x.......')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: brown
+    ratchet_prob: 0.0
+    notes: Soft sub thud, half-time weight; brown drift = hardware clock wander Hawtin values (sourced).
+  - role: Rim
+    generator: euclid(3,8,rot=1)
+    resolution: 1/16
+    loop_steps: 8
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.45
+      spread: 0.15
+      accent_steps:
+      - 1
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.12
+    notes: Tiny rims; ratchets set to 1/8T spacing emulate the triplet-delay throws (sourced).
+  - role: Tom/Bell
+    generator: euclid(2,5,rot=0)
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 0.8
+    velocity:
+      mean: 0.4
+      spread: 0.12
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Five-step cycle, as in Hawtin's 'cyclical five-note patterns' (sourced).
+  - role: Hat
+    generator: probmap([0.5,0.1,0.4,0.1,0.5,0.1,0.4,0.1,0.5,0.1,0.4,0.1])
+    resolution: 1/16
+    loop_steps: 12
+    density: 0.35
+    prob_floor_ceiling:
+    - 0.1
+    - 0.6
+    velocity:
+      mean: 0.3
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 12-step hat cycle (the '12-note patterns', sourced) phasing against 16.
+  - role: Texture
+    generator: fixed('x...............................................')
+    resolution: 1/16
+    loop_steps: 48
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.6
+    velocity:
+      mean: 0.35
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 10
+      drift: brown
+    ratchet_prob: 0.0
+    notes: Rare long noise swell, the 'feedback' atmosphere; 3-bar cycle.
+- bank: C · Clicks & Cuts
+  source: 02-genre-corpus.md
+  name: Data Bits
+  family: Clicks & cuts / Raster-Noton
+  tempo_hint: 126
+  swing: 50
+  bars_before_mutation: 8
+  mutation_rate: 0.4
+  lanes:
+  - role: Kick
+    generator: probmap([1,0,0,0,0,0,0,0,0.9,0,0,0.5,0,0,0,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.8
+      spread: 0.0
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Sine-blip kick, sparse and not 4/4; zero jitter = hyper-grid. Gate kick slice to <80 ms.
+  - role: Rim
+    generator: fixed('x.x.xx.x.x.xx.x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.0
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.15
+    notes: 'Binary ''data'' click pattern; flat velocity: dynamics come from on/off only. Mutation op = bit flip. Slice gate 5-15 ms.'
+  - role: Hat
+    generator: euclid(5,16,rot=3)
+    resolution: 1/32
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.3
+    - 0.9
+    velocity:
+      mean: 0.5
+      spread: 0.0
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.25
+    notes: 32nd-grid click bursts (half-bar cycle); ratchets = digital stutter.
+  - role: Tom/Bell
+    generator: euclid(3,15,rot=0)
+    resolution: 1/16
+    loop_steps: 15
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.0
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: '15-step loop drifts one 16th per bar against the kick: the ''unsynchronised'' lane Nicolai prefers (sourced), done on-grid.'
+  - role: Texture
+    generator: probmap([0,0,0,0,0,0.2,0,0,0,0,0,0,0,0.2,0,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.0
+    - 0.3
+    velocity:
+      mean: 0.45
+      spread: 0.0
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.3
+    notes: Static bursts gated ~10 ms; 'failure as material' (sourced aesthetic).
+- bank: C · Clicks & Cuts
+  source: 05-timelines-and-mapping.md
+  name: Flicker (Burial/Akufen cut-up)
+  family: Found-sound
+  tempo_hint: 132
+  swing: 58
+  bars_before_mutation: 4
+  mutation_rate: 0.4
+  lanes:
+  - role: Kick
+    generator: '2-step: step 0 and step 10, step 7 p 0.25'
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.25
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.08
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Broken skeleton, not 4/4.
+  - role: Snare
+    generator: steps 4 and 12, late-nudged +8 to +15 ms
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.13
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.75
+      spread: 0.1
+      accent_steps:
+      - 12
+    microtiming_ms:
+      jitter: 6
+      drift: pink
+    ratchet_prob: 0.0
+    sample_selection: by_velocity
+    notes: 'Actress: a well-timed snare doesn''t need hats around it.'
+  - role: Rim
+    generator: 'Akufen mode: every hit a different alternative + 0-40 ms start offset; random 16ths'
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.15
+    - 0.7
+    velocity:
+      mean: 0.45
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 12
+      drift: pink
+    ratchet_prob: 0.1
+    sample_selection: random_weighted
+    notes: Casings and clicks flickering across the surface, unquantised in feel. No-repeat window 2.
+  - role: Texture
+    generator: phrase start p 0.3, random offset excerpt 1-2 bars
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.04
+    prob_floor_ceiling:
+    - 0.3
+    - 0.3
+    velocity:
+      mean: 0.45
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 15
+      drift: pink
+    ratchet_prob: 0.0
+    sample_selection: random_weighted
+    notes: Rain/room bed fragments as atmosphere.
+- bank: C · Clicks & Cuts
+  source: 01-algorithms.md
+  name: Markov Ghost Rims
+  family: Markov
+  tempo_hint: 120
+  swing: 58
+  bars_before_mutation: 2
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: euclid(4,16,rot=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Anchor.
+  - role: Rim
+    generator: markov(order=2, position_conditioned=true, source='learn:x..x..x...x..x..', temp=0.8)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Learns local idioms from a seed line and continues them; temperature <1 keeps it close to source.
+  - role: Hat
+    generator: barmarkov(states=[A,A',B,Fill], stick=0.65, fill_on=[8,16])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.18
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.08
+    notes: Bar-level chain chooses among close variants; fills forced only on phrase ends.
+- bank: C · Clicks & Cuts
+  source: 03-tools-and-ux.md
+  name: Recurrence Ghosts
+  family: Bitwig Occurrence/Recurrence-style
+  tempo_hint: 122
+  swing: 55
+  bars_before_mutation: 8
+  mutation_rate: 0.12
+  lanes:
+  - role: Kick
+    generator: 4/4; step 10 recurrence(len=4, on=[4])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.28
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Recurrence toggles (1–8 cycle) are clearer than A:B text and read as phrase structure.
+  - role: Hat
+    generator: off-beats; 16ths chance 0.3 (seeded clip seed); repeats(rate=3, curve=+0.4, vel_end=0.4)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.45
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.15
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.12
+    notes: Seeded chance means bounce = playback; repeat curve bunches the roll toward the end like a flam-in.
+  - role: Rim
+    generator: steps 3,7,13 occurrence=without_previous(Hat ratchet)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.18
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.62
+      spread: 0.12
+      accent_steps:
+      - 13
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Rim avoids landing right after a hat roll: call and response.'
+  - role: Tom/Bell
+    generator: septuplet bell, step 0 recurrence(len=8, on=[1,5])
+    resolution: 1/28
+    loop_steps: 7
+    density: 0.14
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    notes: A rare septuplet bell on bars 1 and 5 of 8 marks the phrase without clutter.
+- bank: D · Polymeter & Phase
+  source: 02-genre-corpus.md
+  name: Prime Lattice
+  family: Polymetric techno (Monolake)
+  tempo_hint: 130
+  swing: 50
+  bars_before_mutation: 16
+  mutation_rate: 0.12
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.02
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Totally straight anchor (Henke's 'totally straight 16th grooves', sourced).
+  - role: Hat
+    generator: fixed('xxxxxxxxxxxxxxxx')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.08
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Straight 16ths; velocity LFO over 7 bars recommended.
+  - role: Rim
+    generator: fixed('x..')
+    resolution: 1/16
+    loop_steps: 3
+    density: 0.85
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Dotted-8th cycle (3 vs 16) realigns every 3 bars.
+  - role: Tom/Bell
+    generator: euclid(2,5,rot=1)
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.4
+    - 0.9
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps:
+      - 1
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.05
+    notes: 5-cycle bell; 3x5x16 -> 15-bar macro-cycle.
+  - role: Shaker
+    generator: euclid(3,7,rot=2)
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 0.8
+    velocity:
+      mean: 0.4
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 15
+      drift: brown
+    ratchet_prob: 0.0
+    notes: 'The deliberately ''off-grid'' layer (sourced contrast idea): large brown drift.'
+  - role: Texture
+    generator: fixed('x...........................................')
+    resolution: 1/16
+    loop_steps: 44
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.6
+    velocity:
+      mean: 0.4
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 11-beat noise burst cycle.
+- bank: D · Polymeter & Phase
+  source: 04-perception-rules.md
+  name: Polymeter Drift
+  family: low per-bar entropy, high long-scale novelty
+  tempo_hint: 120
+  swing: 55
+  bars_before_mutation: 8
+  mutation_rate: 0.2
+  target:
+    syncopation: 0.3
+    entropy: 0.25
+    max_swap_distance: 3
+  lanes:
+  - role: Kick
+    generator: two_step_or_four_floor_template
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Stable 16-step frame.
+  - role: Hat
+    generator: offbeat_lock+ghost
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.05
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Second frame layer.
+  - role: Rim
+    generator: euclidean(3,10)
+    resolution: 1/16
+    loop_steps: 10
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.65
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Deterministic inside its loop (high p) so the polymeter itself is the variation; LCM(10,16)=80 = 5 bars.
+  - role: Tom/Bell
+    generator: euclidean(5,12)
+    resolution: 1/16
+    loop_steps: 12
+    density: 0.42
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.06
+      accent_steps:
+      - 0
+      - 5
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Second (and last, rule 20) polymetric lane; LCM 48. Metric weight evaluated on global bar so velocities shift as it rotates.
+  - role: Texture
+    generator: sparse_phrase_accent
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.03
+    prob_floor_ceiling:
+    - 0.0
+    - 0.4
+    velocity:
+      mean: 0.45
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 4
+      drift: white
+    ratchet_prob: 0.0
+    notes: Fires on the bar where Rim and Tom loops realign (every 240 steps grand cycle) — marks the cycle.
+- bank: D · Polymeter & Phase
+  source: 05-timelines-and-mapping.md
+  name: Polymeter 16/12/10 Kitchen
+  family: Polymeter
+  tempo_hint: 127
+  swing: 52
+  bars_before_mutation: 15
+  mutation_rate: 0.2
+  lanes:
+  - role: Kick
+    generator: four-on-floor
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: 'Kick stays at 16 (rule: at most two non-16 lanes).'
+  - role: Rim
+    generator: E(3,12) dotted figure (4:3 cross)
+    resolution: 1/16
+    loop_steps: 12
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.06
+    sample_selection: by_metric
+    notes: Realigns every 3 bars.
+  - role: Shaker
+    generator: E(4,10) with ghosts
+    resolution: 1/16
+    loop_steps: 10
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.3
+    - 0.9
+    velocity:
+      mean: 0.5
+      spread: 0.15
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: round_robin
+    notes: Realigns every 5 bars. With the Rim the full cycle is 15 bars, so mutation is set to 15.
+  - role: Hat
+    generator: offbeat 8ths
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.1
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.04
+    sample_selection: round_robin
+    notes: Grounds the polymeter in house syntax.
+- bank: D · Polymeter & Phase
+  source: 03-tools-and-ux.md
+  name: Prime Factor
+  family: NR-style (binary arithmetic)
+  tempo_hint: 125
+  swing: 53
+  bars_before_mutation: 8
+  mutation_rate: 0.1
+  lanes:
+  - role: Kick
+    generator: 'prime(set=1,index=0)  # four-on-floor'
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.04
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: The prime is the skeleton; mutation only changes the factor on other lanes.
+  - role: Hat
+    generator: product(prime=7, factor=3, wrap=true)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.18
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Derived lanes are arithmetic transforms of one curated prime, so they always interlock.
+  - role: Rim
+    generator: product(prime=7, factor=5, wrap=true)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.65
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Mutation = step factor ±1 every 8 bars: big-but-related change.'
+  - role: Tom/Bell
+    generator: product(prime=7, factor=9) AND NOT Rim
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.4
+    - 0.8
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Boolean AND-NOT (Digitakt II Euclid ops, NR products) avoids clutter.
+- bank: D · Polymeter & Phase
+  source: 05-timelines-and-mapping.md
+  name: Clapping Phase
+  family: Phase
+  tempo_hint: 126
+  swing: 50
+  bars_before_mutation: 6
+  mutation_rate: 0.0
+  lanes:
+  - role: Rim
+    generator: fixed 12-step cell X X X . X X . X . X X .
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.67
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.75
+      spread: 0.06
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Reference voice.
+  - role: Snare
+    generator: same cell, rotated +1 step every 6 bars (discrete phase, Clapping Music); back in unison after 12 rotations
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.67
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.08
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: by_velocity
+    notes: The process is the composition, so mutation_rate is 0. A 72-bar macro cycle gives the long form. Use a short, dry snare-type slice.
+  - role: Kick
+    generator: four-on-floor
+    resolution: 1/4
+    loop_steps: 4
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: A straight duple pulse under a ternary phase process keeps it danceable.
+- bank: D · Polymeter & Phase
+  source: 05-timelines-and-mapping.md
+  name: Tape Drift (continuous phase)
+  family: Phase
+  tempo_hint: 120
+  swing: 50
+  bars_before_mutation: 16
+  mutation_rate: 0.1
+  lanes:
+  - role: Hat
+    generator: Euclid E(5,16) cell
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.03
+    sample_selection: round_robin
+    notes: Reference voice.
+  - role: Shaker
+    generator: same cell; nudge offset +6 ticks per bar, wraps at 210 ticks then rotates one step (Piano Phase style)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.02
+    sample_selection: round_robin
+    notes: About 35 bars per step of drift. Flams turn into echoes and then into new syncopations, like Reich's tape loops.
+  - role: Kick
+    generator: beats 1, 2, 3, 4 with beat 4 at 0.6
+    resolution: 1/4
+    loop_steps: 4
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Fixed grid that the drift is heard against.
+- bank: D · Polymeter & Phase
+  source: 05-timelines-and-mapping.md
+  name: Additive Woods
+  family: Additive
+  tempo_hint: 128
+  swing: 52
+  bars_before_mutation: 4
+  mutation_rate: 0.0
+  lanes:
+  - role: Tom/Bell
+    generator: 'Glass-style additive: loop length 3->4->5->6->7->8 every 4 bars, then subtractive back; new step gets a stroke at p 0.6'
+    resolution: 1/16
+    loop_steps: 3
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.12
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.02
+    sample_selection: by_metric
+    notes: The cell's downbeat walks across the bar as the loop length grows. A 44-bar arc with no random mutation needed.
+  - role: Kick
+    generator: four-on-floor
+    resolution: 1/4
+    loop_steps: 4
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Reference.
+  - role: Hat
+    generator: offbeat 8ths, ghost 16ths p 0.2
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.35
+    prob_floor_ceiling:
+    - 0.2
+    - 0.95
+    velocity:
+      mean: 0.5
+      spread: 0.15
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    sample_selection: round_robin
+    notes: Minimal-techno glue. Five-alternative cycle against 4/4.
+- bank: D · Polymeter & Phase
+  source: 05-timelines-and-mapping.md
+  name: Quintuplet Rain (5:4)
+  family: Polyrhythm
+  tempo_hint: 120
+  swing: 50
+  bars_before_mutation: 8
+  mutation_rate: 0.3
+  lanes:
+  - role: Hat
+    generator: E(3,5) per beat at quintuplet 1/16 (168 ticks)
+    resolution: 1/16Q
+    loop_steps: 20
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.4
+    - 0.95
+    velocity:
+      mean: 0.5
+      spread: 0.18
+      accent_steps:
+      - 0
+      - 5
+      - 10
+      - 15
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    sample_selection: round_robin
+    notes: 5 against 4. Short bright slices only (dur_eff <= 90 ms rule for fine tuplets).
+  - role: Kick
+    generator: four-on-floor
+    resolution: 1/4
+    loop_steps: 4
+    density: 1.0
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Reference.
+  - role: Snare
+    generator: beat 2 and 4 at p 0.5, alternating with Rim
+    resolution: 1/4
+    loop_steps: 8
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.7
+      spread: 0.12
+      accent_steps:
+      - 1
+    microtiming_ms:
+      jitter: 3
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: by_velocity
+    notes: A sparse backbeat makes the 5:4 shimmer above it read as groove.
+- bank: E · Timelines & Interlock
+  source: 05-timelines-and-mapping.md
+  name: Standard Bell Ritual
+  family: Timeline
+  tempo_hint: 122
+  swing: 50
+  bars_before_mutation: 8
+  mutation_rate: 0.2
+  lanes:
+  - role: Rim
+    generator: 'fixed timeline: 12/8 standard bell X.X.XX.X.X.X (anchor, locked)'
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.58
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.8
+      spread: 0.08
+      accent_steps:
+      - 0
+      - 7
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: The bell is the reference that everything else is heard against. It stays fixed so the duple kick creates the 3-against-4 tension.
+  - role: Kick
+    generator: four-on-floor, beat 3 at 0.85
+    resolution: 1/4
+    loop_steps: 4
+    density: 0.95
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.06
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Duple pulse against the ternary bell. This is the African 4-beat foundation that the key pattern is built on.
+  - role: Shaker
+    generator: triplet carpet with uneven SML timing (27:33:40 krakeb template)
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.75
+    prob_floor_ceiling:
+    - 0.35
+    - 0.9
+    velocity:
+      mean: 0.45
+      spread: 0.18
+      accent_steps:
+      - 0
+      - 3
+      - 6
+      - 9
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: round_robin
+    notes: Polak-style non-isochronous subdivision gives a lilt that is neither straight triplet nor swung 16th. Round-robin cycle of 5.
+  - role: Tom/Bell
+    generator: ornaments drawn from bell complement, weight 3x next to anchors
+    resolution: 1/8T
+    loop_steps: 24
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.15
+    - 0.5
+    velocity:
+      mean: 0.55
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 6
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: by_metric
+    notes: Master-drum-like calls in the gaps. A 24-step loop gives a 2-bar question/answer. Three pitch slots maximum, fixed by position.
+- bank: E · Timelines & Interlock
+  source: 05-timelines-and-mapping.md
+  name: Clave Family Drift
+  family: Timeline
+  tempo_hint: 124
+  swing: 54
+  bars_before_mutation: 8
+  mutation_rate: 0.15
+  lanes:
+  - role: Rim
+    generator: son clave anchor; timeline-drift mutation may move 4th/5th stroke to rumba/bossa/gahu variant
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.78
+      spread: 0.06
+      accent_steps:
+      - 0
+      - 12
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Toussaint's six timelines differ by one stroke in the second half, so they mutate smoothly while the tresillo half stays fixed.
+  - role: Kick
+    generator: beats 1 and 3, beat 2/4 at 0.3
+    resolution: 1/4
+    loop_steps: 4
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.08
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Sparse kick lets the clave carry the syncopation.
+  - role: Hat
+    generator: cascara-like 8ths with ghost fill-ins on rests
+    resolution: 1/8
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.25
+    - 0.85
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps:
+      - 0
+      - 3
+      - 6
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    sample_selection: by_velocity
+    notes: Shell-pattern role. Velocity-driven choice of alternatives gives open/closed-like variation from found metal.
+  - role: Texture
+    generator: phrase accent at anticipation slot (last 8th of bar 8)
+    resolution: 1/8
+    loop_steps: 64
+    density: 0.03
+    prob_floor_ceiling:
+    - 0.2
+    - 0.4
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 10
+      drift: pink
+    ratchet_prob: 0.0
+    sample_selection: random_weighted
+    notes: Marks the 8-bar boundary where clave mutations happen.
+- bank: E · Timelines & Interlock
+  source: 05-timelines-and-mapping.md
+  name: Kotekan Dishes
+  family: Interlock
+  tempo_hint: 118
+  swing: 50
+  bars_before_mutation: 4
+  mutation_rate: 0.3
+  lanes:
+  - role: Tom/Bell
+    generator: polos = Euclid E(9,16) random rotation; pitch slots low/mid (telu)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.56
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.62
+      spread: 0.12
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: by_metric
+    notes: Half of an interlock. On its own it sounds incomplete, which is the point.
+  - role: Rim
+    generator: sangsih = NOT(polos); when polos drops a step, sangsih may take it (p 0.5)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.44
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.04
+    sample_selection: round_robin
+    notes: The composite stays a continuous 16th line whose timbre ownership flips. This is kotekan nyog cag made from kitchen clicks.
+  - role: Kick
+    generator: 'pokok-like slow pulse: beats 1 and 3 only'
+    resolution: 1/4
+    loop_steps: 4
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.8
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Kotekan runs 4x faster than the core melody. Here the kick is the slow core.
+- bank: E · Timelines & Interlock
+  source: 05-timelines-and-mapping.md
+  name: Krakeb Ambiguity
+  family: Timeline
+  tempo_hint: 116
+  swing: 50
+  bars_before_mutation: 8
+  mutation_rate: 0.2
+  lanes:
+  - role: Shaker
+    generator: triplet krakeb pattern X.xX.xX.xX.x with morphable SML timing (0:27:60 <-> straight triplet), morph LFO over 16 bars
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.67
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps:
+      - 0
+      - 6
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    sample_selection: round_robin
+    notes: Gnawa-style interplay of triple and duple. Accents every 6 steps give a 'big 2' that both 6/8 and 4/4 readings agree on.
+  - role: Kick
+    generator: quarters (shared by both meters)
+    resolution: 1/4
+    loop_steps: 4
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.06
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: The beat both meters share. Ambiguity lives above it.
+  - role: Hat
+    generator: duple 8ths p 0.5; dropped when shaker morph is fully ternary
+    resolution: 1/8
+    loop_steps: 8
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.2
+    - 0.8
+    velocity:
+      mean: 0.45
+      spread: 0.15
+      accent_steps:
+      - 1
+      - 3
+      - 5
+      - 7
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.03
+    sample_selection: by_velocity
+    notes: Pulls the ear toward 4/4 while the shaker pulls toward 6/8.
+- bank: E · Timelines & Interlock
+  source: 05-timelines-and-mapping.md
+  name: Tihai Cadence Minimal
+  family: Timeline
+  tempo_hint: 125
+  swing: 55
+  bars_before_mutation: 4
+  mutation_rate: 0.25
+  lanes:
+  - role: Kick
+    generator: 'four-on-floor; khali: bar 3 of 4 kick prob x0.3'
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.85
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: The 'empty' bar builds tension before the cadence.
+  - role: Tom/Bell
+    generator: 'tihai event: p=3, g=2, lands on next phrase step 0; fires with prob 0.3 per 4-bar phrase'
+    resolution: 1/16
+    loop_steps: 64
+    density: 0.05
+    prob_floor_ceiling:
+    - 0.3
+    - 0.3
+    velocity:
+      mean: 0.7
+      spread: 0.05
+      accent_steps: []
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.0
+    sample_selection: fixed
+    notes: Three identical repetitions landing on sam. Same sample all three times so the cadence reads. May exceed the density cap.
+  - role: Rim
+    generator: Euclid E(5,16) ghost layer, ornaments only
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.2
+    - 0.7
+    velocity:
+      mean: 0.45
+      spread: 0.18
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.08
+    sample_selection: random_weighted
+    notes: Background chatter, suppressed while the tihai plays.
+  - role: Texture
+    generator: on tihai landing (p 0.5) else phrase start (p 0.2)
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.03
+    prob_floor_ceiling:
+    - 0.2
+    - 0.5
+    velocity:
+      mean: 0.5
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 8
+      drift: pink
+    ratchet_prob: 0.0
+    sample_selection: random_weighted
+    notes: Rewards the landing.
+- bank: E · Timelines & Interlock
+  source: 04-perception-rules.md
+  name: Three-Three-Two
+  family: medium syncopation via asymmetric timeline
+  tempo_hint: 118
+  swing: 57
+  bars_before_mutation: 4
+  mutation_rate: 0.3
+  target:
+    syncopation: 0.4
+    entropy: 0.3
+    max_swap_distance: 4
+  lanes:
+  - role: Kick
+    generator: tresillo_3_3_2_with_downbeat_lock
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.19
+    prob_floor_ceiling:
+    - 0.4
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 6
+      - 12
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 3+3+2 at 8th level (steps 0,6,12 at 16ths = 3+3+2 of 8ths scaled) — Butler's asymmetric 'diatonic' pattern, rule 22.
+  - role: Hat
+    generator: even_8ths
+    resolution: 1/8
+    loop_steps: 8
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.05
+      accent_steps:
+      - 1
+      - 3
+      - 5
+      - 7
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Even pulse against which 3+3+2 reads as syncopation rather than a new meter.
+  - role: Snare
+    generator: backbeat_sparse
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.06
+    prob_floor_ceiling:
+    - 0.2
+    - 0.95
+    velocity:
+      mean: 0.75
+      spread: 0.05
+      accent_steps:
+      - 12
+      - 28
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.02
+    notes: 2-bar loop, half-time feel; cross-stream syncopation with kick pickups.
+  - role: Shaker
+    generator: 16ths_metric_velocity
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.4
+    - 0.95
+    velocity:
+      mean: 0.35
+      spread: 0.06
+      accent_steps:
+      - 0
+      - 3
+      - 6
+      - 10
+      - 12
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Accents echo the 3+3+2+3+3+2 grouping softly; mutation rotates accents only.
+- bank: E · Timelines & Interlock
+  source: 01-algorithms.md
+  name: Bossa Dust
+  family: Euclidean
+  tempo_hint: 122
+  swing: 54
+  bars_before_mutation: 8
+  mutation_rate: 0.15
+  lanes:
+  - role: Kick
+    generator: euclid(4,16,rot=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.04
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Immutable four-floor anchor; everything else breathes around it.
+  - role: Rim
+    generator: euclid(5,16,rot=3) + ghost(p=0.08, metric)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.12
+      accent_steps:
+      - 3
+      - 11
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Bossa-nova necklace (Toussaint E(5,16)) rotated off the kick; OU walk on rotation +/-1 every 8 bars.
+  - role: Hat
+    generator: metricmap(density=0.55, sync=0.2)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Offbeat-first fill order; pink velocity gives the 'played' feel.
+  - role: Shaker
+    generator: euclid(7,12,rot=0) p_on=0.7
+    resolution: 1/16T
+    loop_steps: 12
+    density: 0.58
+    prob_floor_ceiling:
+    - 0.4
+    - 0.8
+    velocity:
+      mean: 0.4
+      spread: 0.15
+      accent_steps:
+      - 0
+      - 6
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Ashanti bell timeline E(7,12) on triplet grid adds 3-against-4 lilt without a swing setting.
+- bank: F · Broken & Swung
+  source: 02-genre-corpus.md
+  name: Carved Break
+  family: Polymetric / broken techno (Kangding Ray)
+  tempo_hint: 128
+  swing: 50
+  bars_before_mutation: 8
+  mutation_rate: 0.2
+  lanes:
+  - role: Kick
+    generator: probmap([1,0,0,0,0,0,1,0,0,0,0.9,0,0,0,0.15,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.02
+    notes: Broken, displaced kick (inferred); 'subtractive, carving' (sourced) -> mutation ops drop-only.
+  - role: Snare
+    generator: fixed('........x.......')
+    resolution: 1/16
+    loop_steps: 16
+    density: 1.0
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.05
+      accent_steps:
+      - 8
+    microtiming_ms:
+      jitter: 2
+      drift: none
+    ratchet_prob: 0.0
+    notes: Heavy half-time snare on 3.
+  - role: Hat
+    generator: fixed('x.x.x.x.x.x.x.x.')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.9
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 1
+      drift: none
+    ratchet_prob: 0.05
+    notes: Noisy 8ths; choose a dirty Hat slice ('dirt and textures', sourced).
+  - role: Rim
+    generator: euclid(2,5,rot=0)
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 0.9
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.05
+    notes: 5-cycle against broken kick.
+  - role: Texture
+    generator: probmap([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.25,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.0
+    - 0.3
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.2
+    notes: Rare noise stab before the bar line.
+- bank: F · Broken & Swung
+  source: 02-genre-corpus.md
+  name: Hessle Tumble
+  family: UK minimal / bass crossover
+  tempo_hint: 132
+  swing: 62
+  bars_before_mutation: 4
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: probmap([1,0,0,0,0,0,0.9,0,0,0,0.85,0,0.5,0,0,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.8
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.04
+    notes: 2-step / clustered kicks (sourced 'clustered kicks'); never 4/4.
+  - role: Snare
+    generator: probmap([0,0,0,0,1,0,0,0,0,0,0,0,1,0,0.5,0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.85
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.75
+      spread: 0.12
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: Clustered claps; +6 ms late garage pocket.
+  - role: Hat
+    generator: probmap([0.3,0.8,1,0.3,0.3,0.8,1,0.5,0.3,0.8,1,0.3,0.6,0.8,1,0.3])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.4
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.06
+    notes: Chattering swung hats (sourced 'chatter').
+  - role: Tom/Bell
+    generator: euclid(4,6,rot=1)
+    resolution: 1/8T
+    loop_steps: 6
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.3
+    - 0.85
+    velocity:
+      mean: 0.55
+      spread: 0.2
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: '''Tumbling percussion'' in triplets (sourced descriptor).'
+  - role: Rim
+    generator: probmap([0.15,0,0,0,0,0,0,0.15,0,0,0,0,0,0,0,0.15])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.0
+    - 0.4
+    velocity:
+      mean: 0.55
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.1
+    notes: '''Surprise left turn'' hits; engine also applies 1-bar full-kit pause p 0.08 per 8 bars (sourced: drums ''pause at odd moments'').'
+- bank: F · Broken & Swung
+  source: 04-perception-rules.md
+  name: Broken Swing
+  family: medium syncopation, strong swing, moderate entropy
+  tempo_hint: 132
+  swing: 60
+  bars_before_mutation: 4
+  mutation_rate: 0.4
+  target:
+    syncopation: 0.42
+    entropy: 0.4
+    max_swap_distance: 5
+  lanes:
+  - role: Kick
+    generator: two_step_markov_weak_only
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.12
+    prob_floor_ceiling:
+    - 0.1
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 16
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Downbeats of each bar locked, rest is a 2-bar Markov figure, mutated only at weak steps.
+  - role: Snare
+    generator: backbeat_locked
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.125
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.03
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Second anchor for broken kick; +5 ms laid-back offset.
+  - role: Hat
+    generator: 16ths_swung_metric_velocity
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.7
+    prob_floor_ceiling:
+    - 0.35
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.06
+      accent_steps:
+      - 0
+      - 2
+      - 4
+      - 6
+      - 8
+      - 10
+      - 12
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Swing 60% is under the 62% cap for 100–135 bpm (rule 16); kick stays straight.
+  - role: Rim
+    generator: markov_order2_metric_context
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.18
+    prob_floor_ceiling:
+    - 0.15
+    - 0.75
+    velocity:
+      mean: 0.6
+      spread: 0.08
+      accent_steps:
+      - 7
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.06
+    notes: Swing 56% (4 points less than hat, rule 16) for differential-swing liveliness.
+  - role: Texture
+    generator: sparse_phrase_accent
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.03
+    prob_floor_ceiling:
+    - 0.0
+    - 0.4
+    velocity:
+      mean: 0.4
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 4
+      drift: white
+    ratchet_prob: 0.0
+    notes: Phrase-start accent only.
+- bank: F · Broken & Swung
+  source: 03-tools-and-ux.md
+  name: Dice Measure
+  family: Metric-weight / Vermona-style
+  tempo_hint: 118
+  swing: 58
+  bars_before_mutation: 1
+  mutation_rate: 0.35
+  lanes:
+  - role: Kick
+    generator: metric_weight(q=1.0, 8th=0.10, 16th=0.05, 32nd=0); dice=bar
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.95
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.06
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Probability by metric level, not by step; dice mode rolls a whole bar then repeats it until the next mutation.
+  - role: Snare
+    generator: metric_weight(half_off=0.9, 8th=0.15, 16th=0.10); dice=bar
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.4
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.18
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Backbeat strong, ghosts on weak metric levels only.
+  - role: Shaker
+    generator: metric_weight(8th_off=0.8, 16th=0.45); dice=realtime
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.6
+    prob_floor_ceiling:
+    - 0.4
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.25
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 6
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Realtime re-roll on the ornament lane only; skeleton lanes use bar dice.
+  - role: Hat
+    generator: metric_weight(16th_T=0.3) at triplets; dice=bar
+    resolution: 1/16T
+    loop_steps: 12
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.3
+    - 0.9
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps:
+      - 0
+      - 6
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 'Triplet hat over swung 16ths: shuffle tension with almost no events.'
+- bank: F · Broken & Swung
+  source: 03-tools-and-ux.md
+  name: Deja Vu Coin
+  family: Marbles-style
+  tempo_hint: 122
+  swing: 52
+  bars_before_mutation: 5
+  mutation_rate: 0.3
+  lanes:
+  - role: Kick
+    generator: marbles_t(mode=alternating, partner=Snare); kick on even pulses
+    resolution: 1/8
+    loop_steps: 8
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Alternating mode yields the kick/snare see-saw; downbeat floor keeps it danceable.
+  - role: Snare
+    generator: marbles_t(mode=alternating, partner=Kick); low velocity
+    resolution: 1/8
+    loop_steps: 8
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.4
+    - 0.8
+    velocity:
+      mean: 0.55
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+    microtiming_ms:
+      jitter: 3
+      drift: brown
+    ratchet_prob: 0.02
+    notes: Field-recorded snare slices at low level read as a soft clap; brown drift = 'player lagging and catching up'.
+  - role: Shaker
+    generator: marbles_t(mode=coin_toss, bias=0.65, dejavu=0.85, length=5)
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.65
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.22
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 'Deja vu 0.85 means 85% of coin tosses are recycled from the 5-step memory: recognisable but alive.'
+  - role: Hat
+    generator: marbles_t(mode=ratios, bias=0.4, dejavu=1.0 locked, length=7)
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.12
+      accent_steps:
+      - 0
+      - 3
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.05
+    notes: 'Locked at the virtual notch: a found ratio pattern frozen until the user moves Memory off-centre.'
+- bank: G · Generative Engines
+  source: 03-tools-and-ux.md
+  name: Topograph Dust
+  family: Grids-style
+  tempo_hint: 124
+  swing: 54
+  bars_before_mutation: 8
+  mutation_rate: 0.15
+  lanes:
+  - role: Kick
+    generator: grids_map(x=0.20,y=0.35) ranked intensities; anchors steps 0,4,8,12
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.3
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.05
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Grids-style ranked map, thresholded low, so the four-on-floor core never moves; fill only adds rare off-beat ghost kicks when Density rises.
+  - role: Rim
+    generator: grids_map(x=0.20,y=0.35) SD channel
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.7
+      spread: 0.15
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 'Rim takes the snare channel at low fill: backbeat plus sparse syncopated ghosts, which suits minimal better than a full snare.'
+  - role: Hat
+    generator: grids_map(x=0.20,y=0.35) HH channel; chaos 0.2
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Grids CHAOS only perturbs fills, so the off-beat hat accents stay; variation lives in ghost 16ths.
+  - role: Texture
+    generator: phrase_accent(every=8 bars, step=0, prob=0.5)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.05
+    prob_floor_ceiling:
+    - 0.0
+    - 0.5
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 10
+      drift: brown
+    ratchet_prob: 0.0
+    notes: Sparse field-recording swell marking 8-bar phrases.
+- bank: G · Generative Engines
+  source: 03-tools-and-ux.md
+  name: Shift Register Rims
+  family: Turing-style
+  tempo_hint: 120
+  swing: 50
+  bars_before_mutation: 2
+  mutation_rate: 0.25
+  lanes:
+  - role: Kick
+    generator: euclid(4,16) anchor
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Fixed pulse so the evolving register lanes have a grid to slip against.
+  - role: Rim
+    generator: shift_register(len=7, bit=1, slip=mutation)
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.45
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.65
+      spread: 0.1
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.02
+    notes: 7-step register against 16 = polymeter; slip replaces one bit at a time so the figure evolves, never jumps.
+  - role: Shaker
+    generator: shift_register(len=7, bits=2|4 OR) — same register as Rim
+    resolution: 1/16
+    loop_steps: 7
+    density: 0.55
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.04
+    notes: 'Turing Pulses-style OR output from the same register: correlated with the rim, so the two read as one part.'
+  - role: Hat
+    generator: shift_register(len=5, bit=4) separate seed stream
+    resolution: 1/16
+    loop_steps: 5
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.15
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 5 vs 7 vs 16 gives a 560-step composite cycle from tiny material.
+- bank: G · Generative Engines
+  source: 03-tools-and-ux.md
+  name: Pulse Garden
+  family: T-1-style
+  tempo_hint: 126
+  swing: 56
+  bars_before_mutation: 4
+  mutation_rate: 0.2
+  lanes:
+  - role: Kick
+    generator: euclid(steps=16,pulses=4,rotate=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.04
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Even pulse; random depth on Rotate = 0 keeps it grounded.
+  - role: Rim
+    generator: euclid(steps=13,pulses=5,rotate=rand_depth 0.3)
+    resolution: 1/16
+    loop_steps: 13
+    density: 0.38
+    prob_floor_ceiling:
+    - 0.75
+    - 1.0
+    velocity:
+      mean: 0.65
+      spread: 0.12
+      accent_steps:
+      - 0
+      - 5
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.06
+    notes: 'T-1 idiom: random acts as modulation depth on Rotate, so placement shifts but spacing stays Euclidean.'
+  - role: Hat
+    generator: euclid(steps=16,pulses=7,rotate=2); repeats(time=1/32,pace=-0.3,vel_offset=-0.25)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.44
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.55
+      spread: 0.18
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.1
+    notes: Ratchets decelerate and decay (repeat pace/offset) like a rolled hat, not a stutter.
+  - role: Tom/Bell
+    generator: euclid(steps=10,pulses=3) at quintuplet
+    resolution: 1/20
+    loop_steps: 10
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.6
+      spread: 0.15
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Quintuplet bell over a 16th grid: the engine''s tuplet support gives T-1-style division per track.'
+- bank: G · Generative Engines
+  source: 01-algorithms.md
+  name: Rule 184 Shuffle
+  family: CA
+  tempo_hint: 128
+  swing: 53
+  bars_before_mutation: 2
+  mutation_rate: 0.5
+  lanes:
+  - role: Kick
+    generator: euclid(4,16,rot=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.03
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Anchor.
+  - role: Hat
+    generator: ca(rule=184, init='x.xx..x.x..xx.x.', gen_per=2bars, mask=AND(metric>=0), reseed_on_cycle=true)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.44
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Rule 184 conserves hit count, so density never drifts; clumps slide and spread like traffic.
+  - role: Shaker
+    generator: ca(rule=90, init=seed, gen_per=4bars, mask=XOR(anchor='..x...x...x...x.'))
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.35
+    prob_floor_ceiling:
+    - 0.3
+    - 0.7
+    velocity:
+      mean: 0.35
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Self-similar rule 90 overlay on an offbeat anchor; low probabilities blur the CA's edges.
+  - role: Rim
+    generator: euclid(3,16,rot=6)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.19
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.62
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Fixed counterpoint so the CA motion has something to rub against.
+- bank: G · Generative Engines
+  source: 01-algorithms.md
+  name: Elastic Evolver
+  family: Evolutionary
+  tempo_hint: 126
+  swing: 55
+  bars_before_mutation: 4
+  mutation_rate: 0.35
+  lanes:
+  - role: Kick
+    generator: fixed('x...x...x...x...')
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Protected anchor (mutation off).
+  - role: Snare
+    generator: evolve(anchor='....x.......x...', ops=[shift,ghost,vel], max_drift=2, edits_per_bar=1, return_p=0.3)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.15
+    prob_floor_ceiling:
+    - 0.85
+    - 1.0
+    velocity:
+      mean: 0.72
+      spread: 0.1
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Backbeat that grows/loses a ghost or anticipation, then snaps back (elastic leash).
+  - role: Hat
+    generator: evolve(anchor='..x...x...x...x.', ops=[ghost,shift,ratchet,vel], max_drift=4, target_density=0.4, target_sync=0.3, lambda=8)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.4
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: (1+lambda) ES toward a density/syncopation target; never more than 4 steps from the anchor.
+  - role: Rim
+    generator: evolve(anchor='euclid(5,16,rot=3)', ops=[shift,swap], max_drift=2)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: 'Count-preserving ops only: the rim keeps its density but wanders between necklace rotations.'
+- bank: G · Generative Engines
+  source: 01-algorithms.md
+  name: Walking Rotations
+  family: Walk
+  tempo_hint: 130
+  swing: 50
+  bars_before_mutation: 4
+  mutation_rate: 0.4
+  lanes:
+  - role: Kick
+    generator: euclid(4,16,rot=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Anchor.
+  - role: Hat
+    generator: euclid(9,16, rot=ou(mu=2, theta=0.3, sigma=1, wrap))
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.56
+    prob_floor_ceiling:
+    - 0.7
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.18
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.04
+    notes: Same CAR necklace, phase walks around home rotation; groove changes, density never does.
+  - role: Rim
+    generator: euclid(k=ou(mu=3, range=[2,5]), 16, rot=4)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.19
+    prob_floor_ceiling:
+    - 0.9
+    - 1.0
+    velocity:
+      mean: 0.62
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Hit count random-walks 2..5 and is pulled back to 3.
+  - role: Shaker
+    generator: drunkplayhead(p_adv=0.85, p_repeat=0.05, p_skip=0.10) over euclid(11,16)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.69
+    prob_floor_ceiling:
+    - 0.4
+    - 0.8
+    velocity:
+      mean: 0.35
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Stutters and skips through its own material; reset to step 0 every bar to stay aligned.
+- bank: G · Generative Engines
+  source: 01-algorithms.md
+  name: Sieve Minimal
+  family: Xenakis sieve
+  tempo_hint: 123
+  swing: 52
+  bars_before_mutation: 8
+  mutation_rate: 0.12
+  lanes:
+  - role: Kick
+    generator: sieve((4,0))
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.03
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Four-floor as the trivial sieve.
+  - role: Rim
+    generator: sieve((3,1) & (2,1)) | (8,6)
+    resolution: 1/16T
+    loop_steps: 24
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Residue-class logic on a 24-step triplet grid; mutation = change one residue by +/-1.
+  - role: Hat
+    generator: sieve((2,1) | (6,0)) with metric velocity
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.62
+    prob_floor_ceiling:
+    - 0.6
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: Offbeats plus every 6th step = a slowly cycling extra hat against the bar.
+- bank: G · Generative Engines
+  source: 01-algorithms.md
+  name: Fibonacci Bells
+  family: Grammar
+  tempo_hint: 118
+  swing: 50
+  bars_before_mutation: 16
+  mutation_rate: 0.05
+  lanes:
+  - role: Kick
+    generator: euclid(3,8,rot=0) @ 1/8
+    resolution: 1/8
+    loop_steps: 8
+    density: 0.375
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.88
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 'Tresillo kick: broken, dubby anchor.'
+  - role: Tom/Bell
+    generator: lsystem(A->AB, B->A; A='x.', B='x'; run_absolute=true)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.62
+    prob_floor_ceiling:
+    - 0.35
+    - 0.7
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 5
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Fibonacci word indexed by absolute step: quasi-periodic, never loops exactly, never random. Probabilities thin it.'
+  - role: Rim
+    generator: grammar(style='dub', reexpand_rate=0.1, beat_lock=[0])
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.8
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.15
+      accent_steps:
+      - 4
+      - 12
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Beat-level subdivision grammar; one beat re-expanded at most per mutation.
+  - role: Texture
+    generator: poisson(lambda_per_bar=0.15, min_gap_bars=4, align='bar')
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.05
+    prob_floor_ceiling:
+    - 0.0
+    - 1.0
+    velocity:
+      mean: 0.4
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Rare noise swells on bar starts, refractory gap keeps them special.
+- bank: H · Sparse & Chaos
+  source: 01-algorithms.md
+  name: Cloud Percussion
+  family: Poisson / Hawkes (Xenakis cloud)
+  tempo_hint: 112
+  swing: 50
+  bars_before_mutation: 1
+  mutation_rate: 0.6
+  lanes:
+  - role: Kick
+    generator: euclid(3,16,rot=0)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.19
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.85
+      spread: 0.05
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Sparse broken anchor so the cloud reads as rhythm, not noise.
+  - role: Shaker
+    generator: hawkes(p0=0.06, alpha=0.35, tau=1.5steps, max_cluster=5, metric_bias=0.3)
+    resolution: 1/32
+    loop_steps: 32
+    density: 0.2
+    prob_floor_ceiling:
+    - 0.0
+    - 0.9
+    velocity:
+      mean: 0.35
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Self-exciting bursts with silence between: field-recording-like grain clusters.'
+  - role: Tom/Bell
+    generator: poissoncell(lambda=0.6 per bar, positions=metric_weighted)
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.05
+    prob_floor_ceiling:
+    - 0.0
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.25
+      accent_steps: []
+    microtiming_ms:
+      jitter: 6
+      drift: pink
+    ratchet_prob: 0.0
+    notes: 'Achorripsis-style: event COUNT per bar-cell is Poisson, positions drawn within the cell.'
+  - role: Texture
+    generator: expgap(mean_bars=6, min_gap_bars=3)
+    resolution: 1/4
+    loop_steps: 16
+    density: 0.04
+    prob_floor_ceiling:
+    - 0.0
+    - 1.0
+    velocity:
+      mean: 0.35
+      spread: 0.2
+      accent_steps: []
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Exponential inter-onset swells with refractory period.
+- bank: H · Sparse & Chaos
+  source: 04-perception-rules.md
+  name: Dust Pulse
+  family: low density, low syncopation, high velocity/timbre variance
+  tempo_hint: 112
+  swing: 55
+  bars_before_mutation: 8
+  mutation_rate: 0.25
+  target:
+    syncopation: 0.18
+    entropy: 0.3
+    max_swap_distance: 3
+  lanes:
+  - role: Kick
+    generator: half_time_template
+    resolution: 1/16
+    loop_steps: 32
+    density: 0.06
+    prob_floor_ceiling:
+    - 0.3
+    - 1.0
+    velocity:
+      mean: 0.9
+      spread: 0.04
+      accent_steps:
+      - 0
+      - 16
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Sparse anchor; low density means each event's timbre carries the interest.
+  - role: Hat
+    generator: euclidean(5,16)_rotating_per_phrase
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.31
+    prob_floor_ceiling:
+    - 0.4
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.12
+      accent_steps:
+      - 2
+      - 10
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.03
+    notes: Wide velocity spread acceptable at low density; rotation = displacement mutation.
+  - role: Rim
+    generator: single_displaced_hit
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.0625
+    prob_floor_ceiling:
+    - 0.5
+    - 0.9
+    velocity:
+      mean: 0.7
+      spread: 0.06
+      accent_steps:
+      - 12
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Backbeat substitute; +6 ms laid back.
+  - role: Tom/Bell
+    generator: call_response_2bar
+    resolution: 1/8T
+    loop_steps: 12
+    density: 0.17
+    prob_floor_ceiling:
+    - 0.2
+    - 0.8
+    velocity:
+      mean: 0.55
+      spread: 0.1
+      accent_steps:
+      - 0
+      - 7
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Ternary bell answering in bar 2; off-beatness 1–2 (Toussaint) for a timeline feel.
+  - role: Texture
+    generator: sparse_phrase_accent
+    resolution: 1/4
+    loop_steps: 32
+    density: 0.06
+    prob_floor_ceiling:
+    - 0.0
+    - 0.6
+    velocity:
+      mean: 0.5
+      spread: 0.12
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 5
+      drift: white
+    ratchet_prob: 0.0
+    notes: Field-recording wash up to once per 2 bars — sparse accent, never on kick-masked low band (rule 18).
+- bank: H · Sparse & Chaos
+  source: 04-perception-rules.md
+  name: Anchored Chaos
+  family: max entropy but anchored
+  tempo_hint: 128
+  swing: 52
+  bars_before_mutation: 2
+  mutation_rate: 0.7
+  target:
+    syncopation: 0.45
+    entropy: 0.75
+    max_swap_distance: 8
+  lanes:
+  - role: Kick
+    generator: fixed_template:four_on_floor
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.98
+    - 1.0
+    velocity:
+      mean: 0.95
+      spread: 0.0
+      accent_steps:
+      - 0
+      - 4
+      - 8
+      - 12
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: 'Zero entropy anchor: all the randomness above it stays parseable because the prior never breaks (rule 1, predictive coding).'
+  - role: Hat
+    generator: offbeat_lock
+    resolution: 1/8
+    loop_steps: 8
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.95
+    - 1.0
+    velocity:
+      mean: 0.65
+      spread: 0.03
+      accent_steps:
+      - 1
+      - 3
+      - 5
+      - 7
+    microtiming_ms:
+      jitter: 1
+      drift: pink
+    ratchet_prob: 0.0
+    notes: Second anchor (poumtchak). Kick+hat give complementarity 1.0.
+  - role: Rim
+    generator: bernoulli_weak_positions_reroll
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.35
+    prob_floor_ceiling:
+    - 0.3
+    - 0.6
+    velocity:
+      mean: 0.55
+      spread: 0.12
+      accent_steps: []
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.08
+    notes: Probabilities near 0.5 maximise h(p); only allowed because strong positions are forbidden to this lane (H_strong stays < 0.15).
+  - role: Tom/Bell
+    generator: euclid_rotate + pitch_slots_by_beat_position(max=3)
+    resolution: 1/16T
+    loop_steps: 12
+    density: 0.3
+    prob_floor_ceiling:
+    - 0.25
+    - 0.7
+    velocity:
+      mean: 0.55
+      spread: 0.12
+      accent_steps:
+      - 0
+      - 7
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.05
+    notes: 'Ternary grid against binary anchors; WNBD <= 1.5 enforced. Loop 12 over 16 → LCM 48 (3 bars), within rule 20. [Merged bank: pitch random walk replaced with beat-position pitch slots so the lane
+      cannot form a melody.]'
+  - role: Shaker
+    generator: bernoulli_flicker
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.4
+    - 0.6
+    velocity:
+      mean: 0.4
+      spread: 0.1
+      accent_steps: []
+    microtiming_ms:
+      jitter: 4
+      drift: pink
+    ratchet_prob: 0.02
+    notes: Allowed to re-roll every bar (weak-position flicker layer, rule 7).
+- bank: H · Sparse & Chaos
+  source: 03-tools-and-ux.md
+  name: Infinity Keeper
+  family: Playbeat/XO-style (generate-per-loop + lane locks + capture)
+  tempo_hint: 130
+  swing: 52
+  bars_before_mutation: 2
+  mutation_rate: 0.6
+  lanes:
+  - role: Kick
+    generator: locked pattern (captured), lane lock ON
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.28
+    prob_floor_ceiling:
+    - 1.0
+    - 1.0
+    velocity:
+      mean: 0.92
+      spread: 0.04
+      accent_steps:
+      - 0
+      - 8
+    microtiming_ms:
+      jitter: 0
+      drift: none
+    ratchet_prob: 0.0
+    notes: Lane lock (XO/Playbeat) protects the foundation while everything else re-rolls.
+  - role: Hat
+    generator: remix(strength=0.3) of previous bar
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.5
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.5
+      spread: 0.2
+      accent_steps:
+      - 2
+      - 6
+      - 10
+      - 14
+    microtiming_ms:
+      jitter: 3
+      drift: pink
+    ratchet_prob: 0.08
+    notes: 'Graded mutation (Shuffle < Remix < Random): small changes each 2 bars; history strip lets user Capture any bar.'
+  - role: Rim
+    generator: random(density) within role pool; slice_variety=0.6
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.25
+    prob_floor_ceiling:
+    - 0.5
+    - 1.0
+    velocity:
+      mean: 0.6
+      spread: 0.15
+      accent_steps: []
+    microtiming_ms:
+      jitter: 2
+      drift: pink
+    ratchet_prob: 0.03
+    notes: 'Polyend Rnd Sample: different rim slices from the field recording per hit add timbral motion.'
+  - role: Texture
+    generator: random(prob=0.15 per bar) at step 0 or 8
+    resolution: 1/16
+    loop_steps: 16
+    density: 0.04
+    prob_floor_ceiling:
+    - 0.0
+    - 0.4
+    velocity:
+      mean: 0.45
+      spread: 0.2
+      accent_steps:
+      - 0
+    microtiming_ms:
+      jitter: 12
+      drift: brown
+    ratchet_prob: 0.0
+    notes: Occasional texture, never more than one per bar.
+merged_away:
+  Turing Rims: merged into Shift Register Rims
+  Topo Minimal 1: merged into Topograph Dust
+  Prime Drift: merged into Prime Lattice

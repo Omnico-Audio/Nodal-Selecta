@@ -1,0 +1,42 @@
+# Nodal Selecta
+
+A stochastic minimal drum sequencer. It writes percussion patterns from rules, lets them evolve slowly, and plays them with sounds sliced from any long recording you drop in. There is no bass or melody: percussion only.
+
+**Status: Phase 0, a browser prototype.** The JUCE plugin comes next and will reuse the sequencer timing, analyser and sampler from [Pullup Selecta](https://github.com/Omnico-Audio/Pullup-Selecta).
+
+- Playable prototype: <https://claude.ai/artifact/EkvwtqcDGUVEeKXW4XzYbW>, or open `prototype/index.html` in a browser
+- Spec, rulebook and preset list: [docs/SPEC.md](docs/SPEC.md)
+- Research behind it: [docs/research](docs/research)
+- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
+
+## What it does
+
+- **52 presets in 8 banks.** Minimal techno, microhouse, rominimal, clicks and cuts, polymeter and phasing, African and Afro-Cuban timelines, broken techno, and generative engines (Euclidean, Grids-style maps, shift registers, cellular automata, random walks, sieves, L-systems, Hawkes clouds).
+- **Repeatable randomness.** Every decision hashes (seed, lane, bar, step, purpose), so a bar sounds the same however playback reaches it.
+- **Anchored mutation.** At phrase boundaries one or two lanes change by a small edit, within a drift limit of their anchor pattern. Anchor lanes never mutate.
+- **Musicality rulebook.** Locked downbeat kick, a syncopation band with re-rolls, at most one Texture hit per two bars, swing capped by tempo, capped timing jitter and attack compensation.
+- **Nine encoder macros:** Density, Complexity, Mutation, Memory (fresh, locked, reshuffle), Variety, Dynamics, Feel, Ornament, Texture.
+- **History strip:** hold any of the last 32 bars, and Commit one as the new anchor.
+- **Recording analyser:** finds sounds in up to ~30 minutes of audio, sorts them into Kick, Snare, Hat, Rim, Tom/Bell, Shaker and Texture (Tone is excluded), and keeps up to 8 ranked slices per role. It also measures each slice's pitch and attack delay.
+- **Kit controls:** right-click a slice to make it the main sample. Each role has Tune, Bend, Drift and Snap.
+- **Grid:** triangles sized by velocity, upright for the main slice and tilted for alternatives, with dotted trails for sound length.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `prototype/` | The browser prototype. `index.html` is built from `index.src.html`, `presets.js`, `engine.js` and `app.js`. |
+| `prototype/engine.js` | The generator engine: hashed randomness, state replay, mutation, rulebook guards, bar rendering. No DOM or audio, so it runs in Node. |
+| `presets/preset-bank.yaml` | The 52 presets as researched (source of truth). |
+| `presets/presets.json` | The same presets in the single generator grammar the engine runs. |
+| `tools/build_presets.py` | Translates the YAML bank into the grammar (writes `presets.json` and `prototype/presets.js`). |
+| `tests/engine_check.js` | Renders 64 bars of every preset and checks determinism, the syncopation limit and the Texture gap. |
+| `docs/` | Spec, roadmap and the five research reports. |
+
+## Building and testing
+
+```sh
+python3 tools/build_presets.py   # after editing presets/preset-bank.yaml (needs PyYAML)
+python3 prototype/build.py       # after editing anything in prototype/
+node tests/engine_check.js       # engine rules across all presets
+```

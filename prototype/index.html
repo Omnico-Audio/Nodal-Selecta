@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nodal Selecta prototype</title>
+<meta name="claude:search" content="Nodal Selecta: a browser prototype of a stochastic minimal drum sequencer in a dark monospaced matrix style. Pick one of 52 presets and it writes and slowly mutates percussion patterns, steered by macro sliders, a memory control and a bar history you can hold and commit from. Drop a long field recording and it slices it into kick, snare, hat, rim, bell, shaker and texture sounds. Steps are squares sized by velocity with dotted trails for sound length.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070807;--ink:#E8E6DA;--ink2:#BDBBAF;--mute:#6A6B60;--faint:#1A1B17;--beat:#34362E;--acc:#7FD1C1;--track:#171814}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 'JetBrains Mono',ui-monospace,Menlo,monospace;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:6px 2px;min-height:32px;font-size:12px;color:var(--mute);cursor:pointer;white-space:nowrap}
+button:hover{color:var(--ink)}button.hi{color:var(--ink)}button.on{color:var(--acc)}button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+select{background:none;border:0;color:var(--ink);font-size:13px;padding:4px 2px;min-height:32px;appearance:none;cursor:pointer}
+select option,select optgroup{background:var(--bg);color:var(--ink)}
+input[type=number]{background:none;border:0;border-bottom:1px solid var(--faint);width:5ch;padding:2px 0;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{display:none}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 34px}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:720px){.wrap{padding:16px}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:32px}
+.brand{font-weight:700;font-size:15px}
+.ver{font-size:11px;color:var(--mute)}
+#bpm{font-size:22px;font-weight:500;width:3.4ch;border:0}
+.sp{flex:1}
+#play{color:var(--ink)}#play.on{color:var(--acc)}
+#preset{width:240px;max-width:100%}
+.swing{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.swing input{width:90px}
+#family{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 200px}
+#status{font-size:11px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0 6px}
+#status b{color:var(--ink);font-weight:500}
+#change{color:var(--ink2)}
+</style>
+<div class="wrap">
+  <div class="bar">
+    <span class="brand">NODAL_SELECTA</span><span class="ver">0.2</span>
+    <button id="play" aria-pressed="false">[ PLAY ]</button>
+    <input id="bpm" type="number" min="60" max="180" value="124" aria-label="Tempo"><span class="ver">BPM</span>
+    <label class="swing">SWING <input id="swing" type="range" min="50" max="66" value="54"><span id="swingV"></span></label>
+    <span class="sp"></span>
+    <label class="swing">SEED <input id="seed" type="number" value="1234" style="width:7ch;font-size:13px;color:var(--ink)"></label>
+    <button id="seedLock" title="Lock the seed so Random keeps it">[Lock seed]</button>
+  </div>
+  <div class="bar">
+    <button id="prev" aria-label="Previous preset">[‹]</button>
+    <select id="preset" aria-label="Preset"></select>
+    <button id="next" aria-label="Next preset">[›]</button>
+    <span id="family"></span>
+    <button id="shuffle" class="hi" title="New per-pass dice, same patterns">[Shuffle]</button>
+    <button id="remix" class="hi" title="Mutate every free lane at the next bar">[Remix]</button>
+    <button id="random" title="New seed: new registers, walks and dice">[Random]</button>
+    <button id="fill" class="hi" title="Fill on the next bar">[Fill]</button>
+    <button id="temp" title="Hold to hear a fresh take; let go to return">[Hold: temp]</button>
+  </div>
+  <div id="status"><span>Press [ PLAY ] or Space. Arrow keys change preset.</span></div>
+
+<style>
+.grid{position:relative;margin-top:4px}
+.nums{position:relative;height:18px;margin-left:var(--lw)}
+.nums div{position:absolute;top:0;width:24px;margin-left:-12px;text-align:center;font-size:10px;color:var(--mute)}
+.nums div.b{color:var(--ink2)}
+.grid{--lw:300px}
+.lane{display:flex;align-items:center;height:40px}
+.lname{width:var(--lw);flex:none;display:flex;align-items:center;gap:8px;padding-right:18px}
+.mk{width:6px;height:6px;background:var(--c);flex:none}
+.nm{font-size:13px;color:var(--ink2);white-space:nowrap}
+.lane:first-child .nm{color:var(--ink);font-weight:500}
+.sl{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.rs{font-size:11px;color:var(--mute)}
+.lb button{padding:4px 2px;min-height:28px;font-size:11px;min-width:14px;text-align:center}
+.lane.flash .nm{animation:fl 1.4s}
+@keyframes fl{0%{color:var(--acc)}100%{color:inherit}}
+.track{position:relative;flex:1;height:40px}
+.st{position:absolute;top:20px;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;background:var(--faint)}
+.st.b{background:var(--beat)}
+.st.p,.st.h,.st.g{clip-path:polygon(50% 4%,98% 92%,2% 92%);transform:rotate(var(--r,0deg));transition:transform .15s}
+.st.p{background:var(--c);opacity:.38}
+.st.h{background:var(--c)}
+.st.g{background:var(--c);opacity:.55}
+.tr{position:absolute;top:19px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0 2px,transparent 2px 5px);opacity:.55;pointer-events:none}
+#playhead{position:absolute;top:-4px;bottom:0;width:1px;background:var(--acc);pointer-events:none;display:none}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;margin-top:10px;font-size:12px}
+.legend{font-size:11px;color:var(--mute)}
+.lb{white-space:nowrap;display:flex}
+@media(max-width:720px){.grid{--lw:132px}.lname{gap:5px;padding-right:8px}.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis}.sl,.rs{display:none}.lb button[data-a=prev],.lb button[data-a=next]{display:none}#playhead{visibility:hidden}}
+</style>
+  <section class="grid" id="grid" aria-label="Pattern grid">
+    <div class="nums" id="nums"></div>
+    <div id="lanes"></div>
+    <div id="playhead"></div>
+  </section>
+  <div class="foot">
+    <span class="legend">triangle size = velocity · upright = main slice, tilted = alternative · faint = chance it plays · dotted trail = sound length</span>
+  </div>
+
+<style>
+.hist{margin-top:18px}
+.hhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.lab{font-size:11px;letter-spacing:.08em;color:var(--mute)}
+#hist{width:100%;height:64px;display:block;cursor:pointer;margin-top:6px;background:var(--track)}
+#hhint{font-size:11px;color:var(--mute);margin:6px 0 0}
+</style>
+  <section class="hist">
+    <div class="hhead"><span class="lab">HISTORY · LAST 32 BARS</span><span class="sp"></span><button id="release" disabled>[Release]</button><button id="commit" disabled class="hi" title="Make the held bar the new anchor and keep evolving from it">[Commit]</button></div>
+    <canvas id="hist" aria-label="Last 32 bars. Click one to hold it, shift-click to hold a run of bars."></canvas>
+    <p id="hhint">Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it.</p>
+  </section>
+
+<style>
+.macros{display:flex;flex-direction:column;gap:22px;margin-top:26px;border-top:1px solid var(--faint);padding-top:20px}
+.mrow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:28px}
+.mac{display:flex;flex-direction:column;gap:8px}
+.mac .hd{display:flex;justify-content:space-between;align-items:baseline}
+.mac .v{font-size:15px}
+input.enc,.mac input[type=range],.pe input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:ew-resize;touch-action:pan-y}
+.mac .sub{margin-top:-2px}
+.mac input[type=range]::-webkit-slider-runnable-track,.pe input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,transparent var(--a),var(--acc) var(--a),var(--acc) var(--b),transparent var(--b)),var(--track)}
+.mac input[type=range]::-moz-range-track,.pe input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,transparent var(--a),var(--acc) var(--a),var(--acc) var(--b),transparent var(--b)),var(--track)}
+.mac input[type=range]::-webkit-slider-thumb,.pe input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:14px;margin-top:-4px;background:var(--ink);border:0}
+.mac input[type=range]::-moz-range-thumb,.pe input[type=range]::-moz-range-thumb{width:2px;height:14px;background:var(--ink);border:0;border-radius:0}
+.mac input.drag::-webkit-slider-thumb,.pe input.drag::-webkit-slider-thumb{background:var(--acc)}
+.mac select{font-size:11px;color:var(--mute);padding:0;min-height:24px}
+@media(max-width:720px){.mrow{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}}
+.swing input{-webkit-appearance:none;appearance:none;height:16px;background:transparent}
+.swing input::-webkit-slider-runnable-track{height:4px;background:var(--track);border-radius:4px}
+.swing input::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:12px;margin-top:-4px;background:var(--ink)}
+.swing input::-moz-range-track{height:4px;background:var(--track)}.swing input::-moz-range-thumb{width:2px;height:12px;background:var(--ink);border:0;border-radius:0}
+</style>
+  <section class="macros" id="macros" aria-label="Macros"></section>
+
+<style>
+.kit{margin-top:30px;border-top:1px solid var(--faint);padding-top:18px}
+.khead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+#drop{border:1px dashed var(--beat);padding:14px 16px;margin-top:10px;cursor:pointer;font-size:12px;color:var(--mute)}
+#drop b{color:var(--ink);font-weight:500}
+#drop.over{border-color:var(--acc)}
+#prog{height:2px;background:var(--track);margin-top:10px;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--acc)}
+#kitsum{font-size:11px;color:var(--mute);margin:10px 0}
+#pools{display:flex;flex-direction:column;gap:4px}
+.pool{display:grid;grid-template-columns:6px 72px minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:9px 12px;min-height:40px}
+.pitch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:18px;align-items:end}
+.pe .hd{display:flex;justify-content:space-between;align-items:baseline}.pe .lab{font-size:10px}.pv{font-size:11px;color:var(--ink2)}
+.pe input[type=range]{height:14px}
+@media(max-width:820px){.pool{grid-template-columns:6px 72px minmax(0,1fr)}.pitch{grid-column:1/-1;gap:12px}}
+.pool .nm{width:72px}
+.chips{display:flex;flex-wrap:wrap;gap:2px}
+.chips button{padding:4px 5px;min-height:28px;font-size:12px}
+.chips button[aria-current]{background:var(--acc);color:#000}
+.tri{display:inline-block;width:7px;height:7px;margin-right:4px;background:currentColor;clip-path:polygon(50% 4%,98% 92%,2% 92%);transform:rotate(var(--r,0deg));opacity:.8}
+.chips button{-webkit-touch-callout:none;user-select:none}
+#poolnote{font-size:11px;color:var(--mute);margin:8px 0 0;grid-column:1/-1}
+</style>
+  <section class="kit">
+    <div class="khead"><span class="lab">KIT</span><button id="useSynth" class="on">[Synth kit]</button><button id="useRec" disabled>[From recording]</button></div>
+    <div id="drop" tabindex="0" role="button"><b>[+] Drop a long recording</b> · WAV, MP3, FLAC or OGG up to about 30 minutes, or click to choose a file<input type="file" id="file" accept="audio/*" hidden><div id="prog"><i></i></div></div>
+    <div id="kitsum">Synth kit: 6 variations per role, so Variety is audible before you load anything.</div>
+    <div id="pools"></div>
+  </section>
+</div>
+
+<script>const PRESETS = [{"name":"Axis Tick","bank":"A \u00b7 Anchored Minimal","family":"Detroit minimal techno (Hood)","bpm":132,"swing":52,"every":16,"mut":0.15,"lanes":[{"role":"Kick","res":210,"len":32,"g":{"t":"pat","s":"x...x...x...x...x...x...x...x..."},"vel":[0.9,0.03],"acc":[0,16],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.75,0.05],"acc":[2,10],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.95,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.6,0.15,0.0,0.15,0.6,0.15,0.0,0.15,0.6,0.15,0.0,0.15,0.6,0.15,0.0,0.15]},"vel":[0.35,0.1],"acc":[],"jit":1.5,"drift":"pink","rat":0.0,"pf":[0.0,0.8],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.6,0.08],"acc":[12],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.0,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"pat","s":"x..x..x........."},"vel":[0.55,0.1],"acc":[0],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.0,1.0],"sel":"auto"}]},{"name":"Ping Pong Click","bank":"A \u00b7 Anchored Minimal","family":"Berlin minimal (M_nus era)","bpm":127,"swing":53,"every":8,"mut":0.25,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.02],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"..x..x....x..x.."},"vel":[0.6,0.05],"acc":[2,10],"jit":1.0,"drift":null,"rat":0.06,"pf":[0.7,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.4,0.3,1.0,0.3,0.4,0.3,1.0,0.3,0.4,0.3,1.0,0.3,0.4,0.3,1.0,0.3]},"vel":[0.45,0.15],"acc":[2,6,10,14],"jit":1.0,"drift":null,"rat":0.03,"pf":[0.3,1.0],"sel":"auto"},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.55,0.05],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.5,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":7,"g":{"t":"pat","s":"..x...x"},"vel":[0.4,0.1],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.2,0.6],"sel":"auto"}]},{"name":"Quiet Intensity","bank":"A \u00b7 Anchored Minimal","family":"Japanese minimal","bpm":129,"swing":52,"every":32,"mut":0.1,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.8,0.01],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":".xx..xx..xx..xx."},"vel":[0.45,0.04],"acc":[2,6,10,14],"jit":0.5,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":7,"g":{"t":"pat","s":"x.x.x.."},"vel":[0.35,0.05],"acc":[0],"jit":0.5,"drift":null,"rat":0.0,"pf":[0.5,0.9],"sel":"auto"},{"role":"Rim","res":210,"len":5,"g":{"t":"prob","v":[0.9,0.0,0.4,0.0,0.0]},"vel":[0.38,0.05],"acc":[],"jit":0.5,"drift":null,"rat":0.0,"pf":[0.3,0.8],"sel":"auto"},{"role":"Texture","res":210,"len":64,"g":{"t":"pat","s":"................................................x..............."},"vel":[0.3,0.05],"acc":[],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.2,0.5],"sel":"auto"}]},{"name":"Metronome Heart","bank":"A \u00b7 Anchored Minimal","family":"low syncopation, high microtiming","bpm":122,"swing":54,"every":8,"mut":0.15,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.02],"acc":[0,4,8,12],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.97,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.6,0.06],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.35,1.0],"sel":"auto","ghost":0.15},{"role":"Shaker","res":210,"len":16,"g":{"t":"metric","d":0.9,"sync":0.0},"vel":[0.45,0.05],"acc":[0,4,8,12],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.7,0.05],"acc":[4,12],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.2,0.95],"sel":"auto","nudge":8}]},{"name":"Poumtchak Minimal","bank":"A \u00b7 Anchored Minimal","family":"low entropy, high repetition, timbral motion","bpm":126,"swing":53,"every":16,"mut":0.1,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.95,0.01],"acc":[0,4,8,12],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.99,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.7,0.04],"acc":[2,6,10,14],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.97,1.0],"sel":"auto","anchor":1},{"role":"Shaker","res":210,"len":16,"g":{"t":"metric","d":0.85,"sync":0.0},"vel":[0.35,0.04],"acc":[0,8],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.7,1.0],"sel":"round_robin"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":".......x........"},"vel":[0.7,0.03],"acc":[11],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.5,0.95],"sel":"auto"}]},{"name":"Chain Reaction Hiss","bank":"A \u00b7 Anchored Minimal","family":"Basic Channel / Chain Reaction dub techno","bpm":122,"swing":51,"every":32,"mut":0.1,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.8,0.02],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.6,0.04],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.95,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.0,0.0,0.0,0.7,0.0,0.0,0.0,0.3,0.0,0.0,0.0,0.7,0.0,0.3]},"vel":[0.22,0.06],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.2,0.8],"sel":"auto"},{"role":"Rim","res":210,"len":32,"g":{"t":"pat","s":"............x..................."},"vel":[0.45,0.08],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.3,0.7],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5,0.3,0.5]},"vel":[0.2,0.08],"acc":[],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.1,0.6],"sel":"auto"},{"role":"Texture","res":210,"len":64,"g":{"t":"pat","s":"x..............................................................."},"vel":[0.3,0.1],"acc":[],"jit":15.0,"drift":"brown","rat":0.0,"pf":[0.1,0.4],"sel":"auto"}]},{"name":"Fourth Iteration","bank":"A \u00b7 Anchored Minimal","family":"Elektron-TRC-style","bpm":128,"swing":50,"every":16,"mut":0.05,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x.o."},"vel":[0.95,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1,"cond":[[14,4,4]]},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"...6...x...6...."},"vel":[0.7,0.1],"acc":[11],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.5,0.9],"sel":"auto","notPrevStep":[[7,3]]},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.35,0.35,1,0.35,0.35,0.35,1,0.35,0.35,0.35,1,0.35,0.35,0.35,1,0.35]},"vel":[0.55,0.15],"acc":[2,6,10,14],"jit":2.0,"drift":"pink","rat":0.15,"pf":[0.35,1.0],"sel":"auto","rep":{"n":2,"pace":0,"velEnd":0.6},"repSteps":[15]},{"role":"Texture","res":210,"len":16,"g":{"t":"pat","s":"x..............."},"vel":[0.6,0.1],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","cond":[[0,1,8]]}]},{"name":"Radio Collage","bank":"B \u00b7 Micro & Romanian","family":"Microhouse (Akufen / Isol\u00e9e)","bpm":124,"swing":59,"every":4,"mut":0.35,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"............x..."},"vel":[0.6,0.1],"acc":[],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.6,0.08],"acc":[6,14],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.85,1.0],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9,0.5,0.8,0.4,0.9]},"vel":[0.4,0.2],"acc":[3,11],"jit":4.0,"drift":"pink","rat":0.05,"pf":[0.4,0.9],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"prob","v":[0.1,0.0,0.35,0.0,0.0,0.3,0.0,0.2,0.0,0.35,0.0,0.0,0.3,0.0,0.2,0.0]},"vel":[0.5,0.25],"acc":[],"jit":7.0,"drift":"white","rat":0.08,"pf":[0.1,0.6],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.25,0.0,0.0,0.3,0.0,0.0,0.25,0.0,0.0,0.0,0.3,0.0,0.25,0.0,0.0]},"vel":[0.45,0.25],"acc":[],"jit":7.0,"drift":"white","rat":0.0,"pf":[0.05,0.5],"sel":"auto"}]},{"name":"Second Kick Dance","bank":"B \u00b7 Micro & Romanian","family":"Perlon / Villalobos minimal house","bpm":126,"swing":56,"every":8,"mut":0.25,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.75,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.6,0.0,0.5,0.0,0.0,0.0,0.0,0.0,0.4]},"vel":[0.55,0.12],"acc":[],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.0,0.8],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"pat","s":"x..x..x...x.x..."},"vel":[0.5,0.25],"acc":[0,6,12],"jit":6.0,"drift":"pink","rat":0.03,"pf":[0.5,0.95],"sel":"auto"},{"role":"Tom/Bell","res":140,"len":12,"g":{"t":"pat","s":"x..x.x..x.x."},"vel":[0.35,0.2],"acc":[0],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.2,0.7],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5,0.9,0.4,0.6,0.5]},"vel":[0.35,0.2],"acc":[0,4,8,12],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.4,0.9],"sel":"auto"},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.5,0.1],"acc":[],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.0,0.8],"sel":"auto"}]},{"name":"Sunwaves Surface","bank":"B \u00b7 Micro & Romanian","family":"Romanian minimal (rominimal)","bpm":123,"swing":58,"every":8,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.92,0.0,0.0,0.0,1.0,0.0,0.0,0.08]},"vel":[0.85,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95,0.5,0.6,0.7,0.95]},"vel":[0.38,0.12],"acc":[3,7,11,15],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.55,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.7,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.7,0.0,0.0,0.0,1.0,0.0]},"vel":[0.5,0.08],"acc":[6,14],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.5,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":32,"g":{"t":"pat","s":"......x..x....x.....x..x.....x.."},"vel":[0.42,0.12],"acc":[6],"jit":4.0,"drift":"pink","rat":0.04,"pf":[0.3,0.85],"sel":"auto"},{"role":"Tom/Bell","res":140,"len":9,"g":{"t":"pat","s":"x..x..x.."},"vel":[0.35,0.15],"acc":[0],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.2,0.75],"sel":"auto"},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"............x..."},"vel":[0.45,0.1],"acc":[],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.1,0.6],"sel":"auto"}]},{"name":"Reset Groove","bank":"B \u00b7 Micro & Romanian","family":"Minimal deep tech","bpm":124,"swing":56,"every":8,"mut":0.35,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.02],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.6,0.1],"acc":[12],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.9,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.6,0.06],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.95,1.0],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5,0.7,0.5,0.8,0.5]},"vel":[0.35,0.12],"acc":[2,10],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.4,0.9],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"..x....x.....x.."},"vel":[0.5,0.15],"acc":[],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.4,0.9],"sel":"auto"},{"role":"Texture","res":210,"len":48,"g":{"t":"pat","s":"...........x..................x................."},"vel":[0.4,0.1],"acc":[],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.5,0.9],"sel":"auto"}]},{"name":"Field Minimal Drift","bank":"B \u00b7 Micro & Romanian","family":"Microhouse x rominimal (field-recording native)","bpm":122,"swing":57,"every":8,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7,0.6,0.5,0.8,0.7]},"vel":[0.35,0.15],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.4,0.95],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x...x.."},"vel":[0.45,0.2],"acc":[],"jit":5.0,"drift":"pink","rat":0.04,"pf":[0.25,0.8],"sel":"auto"},{"role":"Tom/Bell","res":140,"len":8,"g":{"t":"pat","s":".x..x.x."},"vel":[0.38,0.2],"acc":[0],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.15,0.7],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.5,0.1],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Texture","res":210,"len":48,"g":{"t":"pat","s":"..........x.....................x..............."},"vel":[0.35,0.12],"acc":[],"jit":8.0,"drift":"pink","rat":0.0,"pf":[0.3,0.7],"sel":"auto"}]},{"name":"Sweet Spot","bank":"B \u00b7 Micro & Romanian","family":"inverted-U optimum groove","bpm":124,"swing":56,"every":4,"mut":0.35,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1,0,0,0,1,0,0,0.15,1,0,0,0.2,1,0,0,0.1]},"vel":[0.9,0.03],"acc":[0,4,8,12],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.15,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.8,0.05],"acc":[4,12],"jit":2.0,"drift":"pink","rat":0.03,"pf":[0.1,0.95],"sel":"auto","fill":[4],"fillPat":"....x.......x..o"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x.x..x.x.x..x.x."},"vel":[0.6,0.05],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.3,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"markov","learn":"..x..x....x..x..","temp":0.8},"vel":[0.65,0.08],"acc":[3,10],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.15,0.8],"sel":"auto"},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.25,"gap":4,"slots":[0]},"vel":[0.5,0.1],"acc":[0],"jit":5.0,"drift":"white","rat":0.0,"pf":[0.0,0.5],"sel":"auto"}]},{"name":"Static Party (Villalobos-long)","bank":"B \u00b7 Micro & Romanian","family":"Found-sound","bpm":123,"swing":56,"every":32,"mut":0.08,"lanes":[{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.82,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.7,0.5,1,0.5,0.7,0.5,1,0.5,0.7,0.5,1,0.5,0.7,0.5,1,0.5]},"vel":[0.45,0.2],"acc":[2,6,10,14],"jit":4.0,"drift":"pink","rat":0.03,"pf":[0.3,0.9],"sel":"round_robin"},{"role":"Tom/Bell","res":210,"len":32,"g":{"t":"pat","s":"x..x..x...x.x...?..?..?...?.?..."},"vel":[0.55,0.15],"acc":[0,19],"jit":4.0,"drift":"pink","rat":0.03,"pf":[0.3,1.0],"sel":"by_metric","ghost":0.05,"pitch":[0,-2,6]},{"role":"Texture","res":420,"len":128,"g":{"t":"pois","rate":0.0625,"gap":12,"slots":[7]},"vel":[0.5,0.1],"acc":[],"jit":10.0,"drift":"pink","rat":0.0,"pf":[0.5,0.5],"sel":"random_weighted","excerpt":1}]},{"name":"Spastik Lattice","bank":"C \u00b7 Clicks & Cuts","family":"Plastikman / M_nus percussive","bpm":127,"swing":50,"every":4,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.02],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":105,"len":32,"g":{"t":"prob","v":[1.0,1.0,1.0,1.0,1.0,0.85,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.85,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.85,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.85,1.0,1.0]},"vel":[0.45,0.05],"acc":[0,16],"jit":0.5,"drift":null,"rat":0.0,"pf":[0.7,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.55,0.18],"acc":[0],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"auto"},{"role":"Texture","res":210,"len":16,"g":{"t":"pat","s":".......x.......x"},"vel":[0.3,0.1],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.2,0.5],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":64,"g":{"t":"pat","s":"...............................x................................"},"vel":[0.5,0.05],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.8,1.0],"sel":"auto"}]},{"name":"Consumed Feedback","bank":"C \u00b7 Clicks & Cuts","family":"Plastikman (Consumed era)","bpm":112,"swing":58,"every":16,"mut":0.1,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x.......x......."},"vel":[0.7,0.05],"acc":[0],"jit":0.0,"drift":"brown","rat":0.0,"pf":[0.9,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":8,"g":{"t":"pat","s":"..x..x.x"},"vel":[0.45,0.15],"acc":[1],"jit":3.0,"drift":"pink","rat":0.12,"pf":[0.4,0.9],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":5,"g":{"t":"pat","s":"x.x.."},"vel":[0.4,0.12],"acc":[0],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.3,0.8],"sel":"auto"},{"role":"Hat","res":210,"len":12,"g":{"t":"prob","v":[0.5,0.1,0.4,0.1,0.5,0.1,0.4,0.1,0.5,0.1,0.4,0.1]},"vel":[0.3,0.12],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.1,0.6],"sel":"auto"},{"role":"Texture","res":210,"len":48,"g":{"t":"pat","s":"x..............................................."},"vel":[0.35,0.15],"acc":[],"jit":10.0,"drift":"brown","rat":0.0,"pf":[0.2,0.6],"sel":"auto"}]},{"name":"Data Bits","bank":"C \u00b7 Clicks & Cuts","family":"Clicks & cuts / Raster-Noton","bpm":126,"swing":50,"every":8,"mut":0.4,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.9,0.0,0.0,0.5,0.0,0.0,0.0,0.0]},"vel":[0.8,0.0],"acc":[],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.5,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"x.x.xx.x.x.xx.x."},"vel":[0.7,0.0],"acc":[],"jit":0.0,"drift":null,"rat":0.15,"pf":[0.6,1.0],"sel":"auto"},{"role":"Hat","res":105,"len":16,"g":{"t":"pat","s":"x..x..x..x...x.."},"vel":[0.5,0.0],"acc":[],"jit":0.0,"drift":null,"rat":0.25,"pf":[0.3,0.9],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":15,"g":{"t":"pat","s":"x....x....x...."},"vel":[0.55,0.0],"acc":[],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.5,1.0],"sel":"auto"},{"role":"Texture","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.0,0.0,0.0,0.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.2,0.0,0.0]},"vel":[0.45,0.0],"acc":[],"jit":0.0,"drift":null,"rat":0.3,"pf":[0.0,0.3],"sel":"auto"}]},{"name":"Flicker (Burial/Akufen cut-up)","bank":"C \u00b7 Clicks & Cuts","family":"Found-sound","bpm":132,"swing":58,"every":4,"mut":0.4,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x......?..x....."},"vel":[0.85,0.08],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.25,1.0],"sel":"fixed","anchor":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.75,0.1],"acc":[12],"jit":6.0,"drift":"pink","rat":0.0,"pf":[0.9,1.0],"sel":"by_velocity","nudge":11},{"role":"Rim","res":210,"len":16,"g":{"t":"metric","d":0.35,"sync":0.6},"vel":[0.45,0.25],"acc":[],"jit":12.0,"drift":"pink","rat":0.1,"pf":[0.15,0.7],"sel":"random_weighted","akufen":1},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.3,"gap":4,"slots":[0]},"vel":[0.45,0.1],"acc":[],"jit":15.0,"drift":"pink","rat":0.0,"pf":[0.3,0.3],"sel":"random_weighted","excerpt":1}]},{"name":"Markov Ghost Rims","bank":"C \u00b7 Clicks & Cuts","family":"Markov","bpm":120,"swing":58,"every":2,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":16,"g":{"t":"markov","learn":"x..x..x...x..x..","temp":0.8},"vel":[0.6,0.25],"acc":[],"jit":4.0,"drift":"pink","rat":0.04,"pf":[0.6,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.2,0.3,1,0.3,0.2,0.3,1,0.3,0.2,0.3,1,0.3,0.2,0.3,1,0.3]},"vel":[0.5,0.18],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.08,"pf":[0.6,1.0],"sel":"auto","fill":[8,16]}]},{"name":"Recurrence Ghosts","bank":"C \u00b7 Clicks & Cuts","family":"Bitwig Occurrence/Recurrence-style","bpm":122,"swing":55,"every":8,"mut":0.12,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x.x.x..."},"vel":[0.92,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1,"cond":[[10,4,4]]},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.3,0.3,1,0.3,0.3,0.3,1,0.3,0.3,0.3,1,0.3,0.3,0.3,1,0.3]},"vel":[0.5,0.15],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.12,"pf":[0.3,1.0],"sel":"auto","rep":{"n":3,"pace":0.4,"velEnd":0.4},"repSteps":[15]},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"...x...x.....x.."},"vel":[0.62,0.12],"acc":[13],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Tom/Bell","res":120,"len":7,"g":{"t":"pat","s":"x..x.x."},"vel":[0.55,0.1],"acc":[0],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.7,1.0],"sel":"auto","cond":[[0,1,8],[0,5,8]]}]},{"name":"Prime Lattice","bank":"D \u00b7 Polymeter & Phase","family":"Polymetric techno (Monolake)","bpm":130,"swing":50,"every":16,"mut":0.12,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.02],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"xxxxxxxxxxxxxxxx"},"vel":[0.5,0.08],"acc":[2,6,10,14],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.85,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":3,"g":{"t":"pat","s":"x.."},"vel":[0.55,0.1],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":5,"g":{"t":"pat","s":".x..x"},"vel":[0.45,0.2],"acc":[1],"jit":0.0,"drift":null,"rat":0.05,"pf":[0.4,0.9],"sel":"auto"},{"role":"Shaker","res":210,"len":7,"g":{"t":"pat","s":"x.x..x."},"vel":[0.4,0.1],"acc":[],"jit":15.0,"drift":"brown","rat":0.0,"pf":[0.3,0.8],"sel":"auto"},{"role":"Texture","res":210,"len":44,"g":{"t":"pat","s":"x..........................................."},"vel":[0.4,0.15],"acc":[],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.2,0.6],"sel":"auto"}]},{"name":"Polymeter Drift","bank":"D \u00b7 Polymeter & Phase","family":"low per-bar entropy, high long-scale novelty","bpm":120,"swing":55,"every":8,"mut":0.2,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1,0,0,0,0.5,0,0,0,1,0,0.5,0,0.5,0,0,0]},"vel":[0.9,0.03],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.3,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.6,0.05],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.3,1.0],"sel":"auto","ghost":0.12},{"role":"Rim","res":210,"len":10,"g":{"t":"pat","s":"x..x..x..."},"vel":[0.65,0.05],"acc":[0],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.8,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":12,"g":{"t":"pat","s":"x.x..x.x..x."},"vel":[0.55,0.06],"acc":[0,5],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.25,"gap":4,"slots":[0]},"vel":[0.45,0.1],"acc":[0],"jit":4.0,"drift":"white","rat":0.0,"pf":[0.0,0.4],"sel":"auto"}]},{"name":"Polymeter 16/12/10 Kitchen","bank":"D \u00b7 Polymeter & Phase","family":"Polymeter","bpm":127,"swing":52,"every":15,"mut":0.2,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.85,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Rim","res":210,"len":12,"g":{"t":"pat","s":"x...x...x..."},"vel":[0.7,0.1],"acc":[0],"jit":2.0,"drift":null,"rat":0.06,"pf":[0.8,1.0],"sel":"by_metric"},{"role":"Shaker","res":210,"len":10,"g":{"t":"pat","s":"x.x..x.x.."},"vel":[0.5,0.15],"acc":[0],"jit":4.0,"drift":"pink","rat":0.03,"pf":[0.3,0.9],"sel":"round_robin","ghost":0.15},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.55,0.1],"acc":[2,6,10,14],"jit":2.0,"drift":null,"rat":0.04,"pf":[0.7,1.0],"sel":"round_robin"}]},{"name":"Prime Factor","bank":"D \u00b7 Polymeter & Phase","family":"NR-style (binary arithmetic)","bpm":125,"swing":53,"every":8,"mut":0.1,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.04],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x.x..x.xx..x..x."},"vel":[0.5,0.18],"acc":[2,10],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.7,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"...x....x.x..x.."},"vel":[0.65,0.12],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.6,1.0],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"pat","s":"......x........x"},"vel":[0.55,0.15],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.4,0.8],"sel":"auto"}]},{"name":"Clapping Phase","bank":"D \u00b7 Polymeter & Phase","family":"Phase","bpm":126,"swing":50,"every":6,"mut":0.0,"lanes":[{"role":"Rim","res":280,"len":12,"g":{"t":"pat","s":"xxx.xx.x.xx."},"vel":[0.75,0.06],"acc":[0],"jit":1.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Snare","res":280,"len":12,"g":{"t":"pat","s":"xxx.xx.x.xx."},"vel":[0.7,0.08],"acc":[0],"jit":2.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"by_velocity","rotEvery":6},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.85,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1}]},{"name":"Tape Drift (continuous phase)","bank":"D \u00b7 Polymeter & Phase","family":"Phase","bpm":120,"swing":50,"every":16,"mut":0.1,"lanes":[{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x..x..."},"vel":[0.6,0.1],"acc":[0],"jit":2.0,"drift":null,"rat":0.03,"pf":[0.9,1.0],"sel":"round_robin","anchor":1},{"role":"Shaker","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x..x..."},"vel":[0.55,0.12],"acc":[],"jit":2.0,"drift":null,"rat":0.02,"pf":[0.9,1.0],"sel":"round_robin","phase":6},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxx?"},"vel":[0.85,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.6,1.0],"sel":"fixed","anchor":1}]},{"name":"Additive Woods","bank":"D \u00b7 Polymeter & Phase","family":"Additive","bpm":128,"swing":52,"every":4,"mut":0.0,"lanes":[{"role":"Tom/Bell","res":210,"len":8,"g":{"t":"pat","s":"x.x.x.x."},"vel":[0.6,0.12],"acc":[0],"jit":2.0,"drift":null,"rat":0.02,"pf":[0.8,1.0],"sel":"by_metric","lens":[3,4,5,6,7,8,7,6,5,4],"lensEvery":4,"pitch":[0,1,7]},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.85,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.5,0.15],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.2,0.95],"sel":"round_robin","ghost":0.2}]},{"name":"Quintuplet Rain (5:4)","bank":"D \u00b7 Polymeter & Phase","family":"Polyrhythm","bpm":120,"swing":50,"every":8,"mut":0.3,"lanes":[{"role":"Hat","res":168,"len":20,"g":{"t":"pat","s":"x.x.xx.x.xx.x.xx.x.x"},"vel":[0.5,0.18],"acc":[0,5,10,15],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.4,0.95],"sel":"round_robin"},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.85,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Snare","res":840,"len":8,"g":{"t":"pat","s":".?.?.?.?"},"vel":[0.7,0.12],"acc":[1],"jit":3.0,"drift":null,"rat":0.0,"pf":[0.5,0.9],"sel":"by_velocity"}]},{"name":"Standard Bell Ritual","bank":"E \u00b7 Timelines & Interlock","family":"Timeline","bpm":122,"swing":50,"every":8,"mut":0.2,"lanes":[{"role":"Rim","res":280,"len":12,"g":{"t":"pat","s":"x.x.xx.x.x.x"},"vel":[0.8,0.08],"acc":[0,7],"jit":1.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xx?x"},"vel":[0.85,0.06],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.85,1.0],"sel":"fixed","anchor":1},{"role":"Shaker","res":280,"len":12,"g":{"t":"prob","v":[0.9,0.5,0.7,0.9,0.5,0.7,0.9,0.5,0.7,0.9,0.5,0.7]},"vel":[0.45,0.18],"acc":[0,3,6,9],"jit":4.0,"drift":"pink","rat":0.03,"pf":[0.35,0.9],"sel":"round_robin","swingT":[27,33,40]},{"role":"Tom/Bell","res":280,"len":24,"g":{"t":"prob","v":[0,0.3,0,0.3,0,0,0.3,0,0.3,0,0.3,0,0,0.3,0,0.3,0,0,0.3,0,0.3,0,0.3,0]},"vel":[0.55,0.2],"acc":[],"jit":6.0,"drift":"pink","rat":0.03,"pf":[0.15,0.5],"sel":"by_metric","pitch":[0,-1,6]}]},{"name":"Clave Family Drift","bank":"E \u00b7 Timelines & Interlock","family":"Timeline","bpm":124,"swing":54,"every":8,"mut":0.15,"lanes":[{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"x..x..x...x.x..."},"vel":[0.78,0.06],"acc":[0,12],"jit":1.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"fixed","anchor":1,"clave":1},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"x3x3"},"vel":[0.85,0.08],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.3,1.0],"sel":"fixed","anchor":1},{"role":"Hat","res":420,"len":16,"g":{"t":"pat","s":"x2xx2x2xx2x2x2xx"},"vel":[0.55,0.15],"acc":[0,3,6],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.25,0.85],"sel":"by_velocity"},{"role":"Texture","res":420,"len":64,"g":{"t":"pois","rate":0.125,"gap":8,"slots":[7]},"vel":[0.5,0.1],"acc":[],"jit":10.0,"drift":"pink","rat":0.0,"pf":[0.2,0.4],"sel":"random_weighted"}]},{"name":"Kotekan Dishes","bank":"E \u00b7 Timelines & Interlock","family":"Interlock","bpm":118,"swing":50,"every":4,"mut":0.3,"lanes":[{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"pat","s":".x.xx.x.x.xx.x.x"},"vel":[0.62,0.12],"acc":[0,8],"jit":2.0,"drift":null,"rat":0.0,"pf":[0.7,1.0],"sel":"by_metric","pitch":[0,2]},{"role":"Rim","res":210,"len":16,"g":{"t":"not","of":0,"take":0.5},"vel":[0.6,0.12],"acc":[],"jit":2.0,"drift":null,"rat":0.04,"pf":[0.7,1.0],"sel":"round_robin"},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"x.x."},"vel":[0.8,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"fixed","anchor":1}]},{"name":"Krakeb Ambiguity","bank":"E \u00b7 Timelines & Interlock","family":"Timeline","bpm":116,"swing":50,"every":8,"mut":0.2,"lanes":[{"role":"Shaker","res":280,"len":12,"g":{"t":"pat","s":"x.ox.ox.ox.o"},"vel":[0.55,0.15],"acc":[0,6],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.6,1.0],"sel":"round_robin","swingT":[0,27,60],"morph":16},{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.85,0.06],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.7,1.0],"sel":"fixed","anchor":1},{"role":"Hat","res":420,"len":8,"g":{"t":"pat","s":"????????"},"vel":[0.45,0.15],"acc":[1,3,5,7],"jit":4.0,"drift":"pink","rat":0.03,"pf":[0.2,0.8],"sel":"by_velocity","morphDuck":1}]},{"name":"Tihai Cadence Minimal","bank":"E \u00b7 Timelines & Interlock","family":"Timeline","bpm":125,"swing":55,"every":4,"mut":0.25,"lanes":[{"role":"Kick","res":840,"len":4,"g":{"t":"pat","s":"xxxx"},"vel":[0.85,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.3,1.0],"sel":"fixed","anchor":1,"khali":{"bar":2,"of":4,"mult":0.3}},{"role":"Tom/Bell","res":210,"len":64,"g":{"t":"tihai","p":0.3,"phrase":4},"vel":[0.7,0.05],"acc":[],"jit":1.0,"drift":null,"rat":0.0,"pf":[0.3,0.3],"sel":"fixed","pitch":[0]},{"role":"Rim","res":210,"len":16,"g":{"t":"prob","v":[0.4,0,0,0.4,0,0,0.4,0,0,0.4,0,0,0.4,0,0,0]},"vel":[0.45,0.18],"acc":[],"jit":5.0,"drift":"pink","rat":0.08,"pf":[0.2,0.7],"sel":"random_weighted"},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.2,"gap":4,"slots":[0]},"vel":[0.5,0.1],"acc":[],"jit":8.0,"drift":"pink","rat":0.0,"pf":[0.2,0.5],"sel":"random_weighted"}]},{"name":"Three-Three-Two","bank":"E \u00b7 Timelines & Interlock","family":"medium syncopation via asymmetric timeline","bpm":118,"swing":57,"every":4,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x..x..x.x..x..x."},"vel":[0.9,0.03],"acc":[0,6,12],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.4,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":420,"len":8,"g":{"t":"pat","s":"xxxxxxxx"},"vel":[0.55,0.05],"acc":[1,3,5,7],"jit":2.0,"drift":"pink","rat":0.02,"pf":[0.85,1.0],"sel":"auto"},{"role":"Snare","res":210,"len":32,"g":{"t":"pat","s":"............x...............?..."},"vel":[0.75,0.05],"acc":[12,28],"jit":2.0,"drift":"pink","rat":0.02,"pf":[0.2,0.95],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"metric","d":0.8,"sync":0.0},"vel":[0.35,0.06],"acc":[0,3,6,10,12],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.4,0.95],"sel":"auto"}]},{"name":"Bossa Dust","bank":"E \u00b7 Timelines & Interlock","family":"Euclidean","bpm":122,"swing":54,"every":8,"mut":0.15,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.04],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x...x.."},"vel":[0.7,0.12],"acc":[3,11],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.85,1.0],"sel":"auto","ghost":0.08},{"role":"Hat","res":210,"len":16,"g":{"t":"metric","d":0.55,"sync":0.2},"vel":[0.55,0.2],"acc":[2,6,10,14],"jit":4.0,"drift":"pink","rat":0.04,"pf":[0.5,1.0],"sel":"auto"},{"role":"Shaker","res":140,"len":12,"g":{"t":"prob","v":[0.7,0,0.7,0,0.7,0.7,0,0.7,0,0.7,0.7,0]},"vel":[0.4,0.15],"acc":[0,6],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.4,0.8],"sel":"auto"}]},{"name":"Carved Break","bank":"F \u00b7 Broken & Swung","family":"Polymetric / broken techno (Kangding Ray)","bpm":128,"swing":50,"every":8,"mut":0.2,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.9,0.0,0.0,0.0,0.15,0.0]},"vel":[0.9,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.02,"pf":[0.8,1.0],"sel":"auto"},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"........x......."},"vel":[0.85,0.05],"acc":[8],"jit":2.0,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x.x.x.x.x.x.x.x."},"vel":[0.55,0.15],"acc":[0,8],"jit":1.0,"drift":null,"rat":0.05,"pf":[0.7,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":5,"g":{"t":"pat","s":"x.x.."},"vel":[0.5,0.2],"acc":[],"jit":2.0,"drift":"pink","rat":0.05,"pf":[0.3,0.9],"sel":"auto"},{"role":"Texture","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.25,0.0]},"vel":[0.5,0.2],"acc":[],"jit":3.0,"drift":"pink","rat":0.2,"pf":[0.0,0.3],"sel":"auto"}]},{"name":"Hessle Tumble","bank":"F \u00b7 Broken & Swung","family":"UK minimal / bass crossover","bpm":132,"swing":62,"every":4,"mut":0.3,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1.0,0.0,0.0,0.0,0.0,0.0,0.9,0.0,0.0,0.0,0.85,0.0,0.5,0.0,0.0,0.0]},"vel":[0.9,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.04,"pf":[0.6,1.0],"sel":"auto"},{"role":"Snare","res":210,"len":16,"g":{"t":"prob","v":[0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.5,0.0]},"vel":[0.75,0.12],"acc":[4,12],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.7,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.3,0.8,1.0,0.3,0.3,0.8,1.0,0.5,0.3,0.8,1.0,0.3,0.6,0.8,1.0,0.3]},"vel":[0.5,0.2],"acc":[2,6,10,14],"jit":2.0,"drift":"pink","rat":0.06,"pf":[0.4,1.0],"sel":"auto"},{"role":"Tom/Bell","res":280,"len":6,"g":{"t":"pat","s":"x.xx.x"},"vel":[0.55,0.2],"acc":[0],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.3,0.85],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"prob","v":[0.15,0.0,0.0,0.0,0.0,0.0,0.0,0.15,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.15]},"vel":[0.55,0.15],"acc":[],"jit":2.0,"drift":"pink","rat":0.1,"pf":[0.0,0.4],"sel":"auto"}]},{"name":"Broken Swing","bank":"F \u00b7 Broken & Swung","family":"medium syncopation, strong swing, moderate entropy","bpm":132,"swing":60,"every":4,"mut":0.4,"lanes":[{"role":"Kick","res":210,"len":32,"g":{"t":"prob","v":[1,0,0,0,0,0,0,0.3,0,0,0.7,0,0,0,0.2,0,1,0,0,0,0,0,0.4,0,0,0,0.6,0,0,0.3,0,0]},"vel":[0.9,0.03],"acc":[0,16],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.1,1.0],"sel":"auto","lockDown":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.85,0.03],"acc":[4,12],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.9,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"metric","d":0.85,"sync":0.1},"vel":[0.55,0.06],"acc":[0,2,4,6,8,10,12,14],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.35,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"markov","learn":"...x..x.x..x...x","temp":0.9},"vel":[0.6,0.08],"acc":[7,14],"jit":3.0,"drift":"pink","rat":0.06,"pf":[0.15,0.75],"sel":"auto"},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.25,"gap":4,"slots":[0]},"vel":[0.4,0.1],"acc":[0],"jit":4.0,"drift":"white","rat":0.0,"pf":[0.0,0.4],"sel":"auto"}]},{"name":"Dice Measure","bank":"F \u00b7 Broken & Swung","family":"Metric-weight / Vermona-style","bpm":118,"swing":58,"every":1,"mut":0.35,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1,0.05,0.1,0.05,1,0.05,0.1,0.05,1,0.05,0.1,0.05,1,0.05,0.1,0.05]},"vel":[0.9,0.06],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.95,1.0],"sel":"auto","lockDown":1,"dice":"bar"},{"role":"Snare","res":210,"len":16,"g":{"t":"prob","v":[0.05,0.1,0.15,0.1,0.9,0.1,0.15,0.1,0.05,0.1,0.15,0.1,0.9,0.1,0.15,0.1]},"vel":[0.7,0.18],"acc":[4,12],"jit":2.0,"drift":"pink","rat":0.02,"pf":[0.4,1.0],"sel":"auto","dice":"bar"},{"role":"Shaker","res":210,"len":16,"g":{"t":"prob","v":[0.45,0.45,0.8,0.45,0.45,0.45,0.8,0.45,0.45,0.45,0.8,0.45,0.45,0.45,0.8,0.45]},"vel":[0.45,0.25],"acc":[2,6,10,14],"jit":6.0,"drift":"pink","rat":0.05,"pf":[0.4,1.0],"sel":"auto"},{"role":"Hat","res":140,"len":12,"g":{"t":"prob","v":[0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3]},"vel":[0.45,0.2],"acc":[0,6],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.3,0.9],"sel":"auto","dice":"bar"}]},{"name":"Deja Vu Coin","bank":"F \u00b7 Broken & Swung","family":"Marbles-style","bpm":122,"swing":52,"every":5,"mut":0.3,"lanes":[{"role":"Kick","res":420,"len":8,"g":{"t":"pat","s":"x.x.x.x."},"vel":[0.9,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.9,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":420,"len":8,"g":{"t":"alt","of":0},"vel":[0.55,0.2],"acc":[2,6],"jit":3.0,"drift":"brown","rat":0.02,"pf":[0.4,0.8],"sel":"auto","velMul":0.6},{"role":"Shaker","res":210,"len":5,"g":{"t":"prob","v":[0.65,0.65,0.65,0.65,0.65]},"vel":[0.45,0.22],"acc":[0],"jit":5.0,"drift":"pink","rat":0.03,"pf":[0.5,1.0],"sel":"auto","mem":0.85},{"role":"Hat","res":210,"len":7,"g":{"t":"prob","v":[0.4,0.4,0.4,0.4,0.4,0.4,0.4]},"vel":[0.5,0.12],"acc":[0,3],"jit":2.0,"drift":"pink","rat":0.05,"pf":[0.8,1.0],"sel":"auto","mem":1.0}]},{"name":"Topograph Dust","bank":"G \u00b7 Generative Engines","family":"Grids-style","bpm":124,"swing":54,"every":8,"mut":0.15,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"prob","v":[1,0,0.1,0,1,0,0.25,0,1,0,0.15,0.1,1,0,0.3,0]},"vel":[0.9,0.05],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","lockDown":1,"chaos":0.2},{"role":"Rim","res":210,"len":16,"g":{"t":"prob","v":[0,0.1,0.2,0,0.1,0.3,0,0.45,0,0.15,0.3,0,0.6,0,0.2,0.1]},"vel":[0.7,0.15],"acc":[4,12],"jit":2.0,"drift":"pink","rat":0.03,"pf":[0.5,1.0],"sel":"auto","chaos":0.2},{"role":"Hat","res":210,"len":16,"g":{"t":"prob","v":[0.2,0.3,0.95,0.3,0.2,0.35,0.95,0.4,0.2,0.3,0.95,0.3,0.25,0.4,0.95,0.5]},"vel":[0.55,0.2],"acc":[2,6,10,14],"jit":4.0,"drift":"pink","rat":0.05,"pf":[0.6,1.0],"sel":"auto","chaos":0.2},{"role":"Texture","res":210,"len":16,"g":{"t":"pois","rate":0.0625,"gap":8,"slots":[0]},"vel":[0.5,0.2],"acc":[0],"jit":10.0,"drift":"brown","rat":0.0,"pf":[0.0,0.5],"sel":"auto"}]},{"name":"Shift Register Rims","bank":"G \u00b7 Generative Engines","family":"Turing-style","bpm":120,"swing":50,"every":2,"mut":0.25,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":7,"g":{"t":"reg","id":"A","len":7,"taps":[1],"p":1},"vel":[0.65,0.1],"acc":[0],"jit":2.0,"drift":"pink","rat":0.02,"pf":[0.8,1.0],"sel":"auto"},{"role":"Shaker","res":210,"len":7,"g":{"t":"reg","id":"A","len":7,"taps":[2,4],"p":0.8},"vel":[0.45,0.2],"acc":[],"jit":5.0,"drift":"pink","rat":0.04,"pf":[0.7,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":5,"g":{"t":"reg","id":"B","len":5,"taps":[4],"p":1},"vel":[0.5,0.15],"acc":[0],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.6,1.0],"sel":"auto"}]},{"name":"Pulse Garden","bank":"G \u00b7 Generative Engines","family":"T-1-style","bpm":126,"swing":56,"every":4,"mut":0.2,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.04],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":13,"g":{"t":"pat","s":"x..x.x..x.x.."},"vel":[0.65,0.12],"acc":[0,5],"jit":2.0,"drift":"pink","rat":0.06,"pf":[0.75,1.0],"sel":"auto","rotWalk":{"mu":0,"sigma":0.6,"theta":0.3}},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x.x..x.x.x..x.x."},"vel":[0.55,0.18],"acc":[2,10],"jit":3.0,"drift":"pink","rat":0.1,"pf":[0.7,1.0],"sel":"auto","rep":{"n":3,"pace":-0.3,"velEnd":0.5}},{"role":"Tom/Bell","res":168,"len":10,"g":{"t":"pat","s":"x..x..x..."},"vel":[0.6,0.15],"acc":[0],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.5,0.9],"sel":"auto","pitch":[0,6]}]},{"name":"Rule 184 Shuffle","bank":"G \u00b7 Generative Engines","family":"CA","bpm":128,"swing":53,"every":2,"mut":0.5,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.03],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"ca","rule":184,"init":"x.xx..x.x..xx.x.","every":2},"vel":[0.5,0.2],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.7,1.0],"sel":"auto"},{"role":"Shaker","res":210,"len":16,"g":{"t":"ca","rule":90,"init":"seed","every":4,"xor":"..x...x...x...x."},"vel":[0.35,0.15],"acc":[],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.3,0.7],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"....x.....x....x"},"vel":[0.62,0.1],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.9,1.0],"sel":"auto"}]},{"name":"Elastic Evolver","bank":"G \u00b7 Generative Engines","family":"Evolutionary","bpm":126,"swing":55,"every":4,"mut":0.35,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Snare","res":210,"len":16,"g":{"t":"pat","s":"....x.......x..."},"vel":[0.72,0.1],"acc":[4,12],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.85,1.0],"sel":"auto","maxDrift":2,"phase":0},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"..x...x...x...x."},"vel":[0.5,0.2],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.6,1.0],"sel":"auto","maxDrift":4},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x...x.."},"vel":[0.6,0.15],"acc":[],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.8,1.0],"sel":"auto","maxDrift":2}]},{"name":"Walking Rotations","bank":"G \u00b7 Generative Engines","family":"Walk","bpm":130,"swing":50,"every":4,"mut":0.4,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x.x.x.xx.x.x.xx."},"vel":[0.5,0.18],"acc":[2,10],"jit":3.0,"drift":"pink","rat":0.04,"pf":[0.7,1.0],"sel":"auto","rotWalk":{"mu":2,"sigma":1,"theta":0.3}},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":".x....x.....x..."},"vel":[0.62,0.12],"acc":[],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.9,1.0],"sel":"auto","kWalk":{"lo":2,"hi":5}},{"role":"Shaker","res":210,"len":16,"g":{"t":"pat","s":"xx.xx.xx.xx.xx.x"},"vel":[0.35,0.2],"acc":[],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.4,0.8],"sel":"auto","drunk":1}]},{"name":"Sieve Minimal","bank":"G \u00b7 Generative Engines","family":"Xenakis sieve","bpm":123,"swing":52,"every":8,"mut":0.12,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.9,0.03],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":140,"len":24,"g":{"t":"pat","s":".x....xx.....xx....x..x."},"vel":[0.6,0.12],"acc":[],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.8,1.0],"sel":"auto"},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"xx.x.xxx.x.xxx.x"},"vel":[0.5,0.2],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.6,1.0],"sel":"auto"}]},{"name":"Fibonacci Bells","bank":"G \u00b7 Generative Engines","family":"Grammar","bpm":118,"swing":50,"every":16,"mut":0.05,"lanes":[{"role":"Kick","res":420,"len":8,"g":{"t":"pat","s":"x..x..x."},"vel":[0.88,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Tom/Bell","res":210,"len":64,"g":{"t":"pat","s":"x.xx.x.xx.xx.x.xx.x.xx.xx.x.xx.xx.x.xx.x.xx.xx.x.xx.x.xx.xx.x.xx"},"vel":[0.45,0.2],"acc":[],"jit":5.0,"drift":"pink","rat":0.0,"pf":[0.35,0.7],"sel":"auto","pitch":[0,1,6]},{"role":"Rim","res":210,"len":16,"g":{"t":"markov","learn":"x.....x...x.....","temp":0.6},"vel":[0.6,0.15],"acc":[4,12],"jit":3.0,"drift":"pink","rat":0.02,"pf":[0.8,1.0],"sel":"auto","lockDown":1},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.15,"gap":4,"slots":[0]},"vel":[0.4,0.2],"acc":[],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.0,1.0],"sel":"auto"}]},{"name":"Cloud Percussion","bank":"H \u00b7 Sparse & Chaos","family":"Poisson / Hawkes (Xenakis cloud)","bpm":112,"swing":50,"every":1,"mut":0.6,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x....x....x....."},"vel":[0.85,0.05],"acc":[0],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Shaker","res":105,"len":32,"g":{"t":"hawkes","p0":0.06,"a":0.35,"tau":1.5,"max":5},"vel":[0.35,0.25],"acc":[],"jit":4.0,"drift":"pink","rat":0.0,"pf":[0.0,0.9],"sel":"auto"},{"role":"Tom/Bell","res":210,"len":16,"g":{"t":"pois","rate":0.6,"gap":0,"slots":"metric"},"vel":[0.5,0.25],"acc":[],"jit":6.0,"drift":"pink","rat":0.0,"pf":[0.0,1.0],"sel":"auto","pitch":[0,-1,6]},{"role":"Texture","res":840,"len":16,"g":{"t":"pois","rate":0.17,"gap":3,"slots":[0]},"vel":[0.35,0.2],"acc":[],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.0,1.0],"sel":"auto"}]},{"name":"Dust Pulse","bank":"H \u00b7 Sparse & Chaos","family":"low density, low syncopation, high velocity/timbre variance","bpm":112,"swing":55,"every":8,"mut":0.25,"lanes":[{"role":"Kick","res":210,"len":32,"g":{"t":"pat","s":"x.......................x......."},"vel":[0.9,0.04],"acc":[0,16],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.3,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"pat","s":"x..x..x..x..x..."},"vel":[0.5,0.12],"acc":[2,10],"jit":3.0,"drift":"pink","rat":0.03,"pf":[0.4,1.0],"sel":"auto","rotEvery":8},{"role":"Rim","res":210,"len":16,"g":{"t":"pat","s":"...........x...."},"vel":[0.7,0.06],"acc":[12],"jit":2.0,"drift":"pink","rat":0.0,"pf":[0.5,0.9],"sel":"auto"},{"role":"Tom/Bell","res":280,"len":24,"g":{"t":"pat","s":"x..x..............?..?.."},"vel":[0.55,0.1],"acc":[0,7],"jit":3.0,"drift":"pink","rat":0.0,"pf":[0.2,0.8],"sel":"auto","pitch":[0,6]},{"role":"Texture","res":840,"len":32,"g":{"t":"pois","rate":0.25,"gap":4,"slots":[0]},"vel":[0.5,0.12],"acc":[0],"jit":5.0,"drift":"white","rat":0.0,"pf":[0.0,0.6],"sel":"auto"}]},{"name":"Anchored Chaos","bank":"H \u00b7 Sparse & Chaos","family":"max entropy but anchored","bpm":128,"swing":52,"every":2,"mut":0.7,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.95,0.0],"acc":[0,4,8,12],"jit":0.0,"drift":null,"rat":0.0,"pf":[0.98,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":420,"len":8,"g":{"t":"pat","s":".x.x.x.x"},"vel":[0.65,0.03],"acc":[1,3,5,7],"jit":1.0,"drift":"pink","rat":0.0,"pf":[0.95,1.0],"sel":"auto","anchor":1},{"role":"Rim","res":210,"len":16,"g":{"t":"metric","d":0.45,"sync":0.9},"vel":[0.55,0.12],"acc":[],"jit":3.0,"drift":"pink","rat":0.08,"pf":[0.3,0.6],"sel":"auto","dice":"pass"},{"role":"Tom/Bell","res":140,"len":12,"g":{"t":"pat","s":"x.x..x.x..x."},"vel":[0.55,0.12],"acc":[0,7],"jit":3.0,"drift":"pink","rat":0.05,"pf":[0.25,0.7],"sel":"auto","rotWalk":{"mu":0,"sigma":1.2,"theta":0.2},"pitch":[0,-1,6]},{"role":"Shaker","res":210,"len":16,"g":{"t":"metric","d":0.5,"sync":0.6},"vel":[0.4,0.1],"acc":[],"jit":4.0,"drift":"pink","rat":0.02,"pf":[0.4,0.6],"sel":"auto","dice":"pass"}]},{"name":"Infinity Keeper","bank":"H \u00b7 Sparse & Chaos","family":"Playbeat/XO-style (generate-per-loop + lane locks + capture)","bpm":130,"swing":52,"every":2,"mut":0.6,"lanes":[{"role":"Kick","res":210,"len":16,"g":{"t":"pat","s":"x...x...x...x..."},"vel":[0.92,0.04],"acc":[0,8],"jit":0.0,"drift":null,"rat":0.0,"pf":[1.0,1.0],"sel":"auto","anchor":1},{"role":"Hat","res":210,"len":16,"g":{"t":"metric","d":0.6,"sync":0.3},"vel":[0.5,0.2],"acc":[2,6,10,14],"jit":3.0,"drift":"pink","rat":0.08,"pf":[0.5,1.0],"sel":"auto"},{"role":"Rim","res":210,"len":16,"g":{"t":"metric","d":0.35,"sync":0.5},"vel":[0.6,0.15],"acc":[],"jit":2.0,"drift":"pink","rat":0.03,"pf":[0.5,1.0],"sel":"random_weighted"},{"role":"Texture","res":210,"len":16,"g":{"t":"pois","rate":0.15,"gap":2,"slots":[0,8]},"vel":[0.45,0.2],"acc":[0],"jit":12.0,"drift":"brown","rat":0.0,"pf":[0.0,0.4],"sel":"auto"}]}];
+</script>
+<script>// ---------------------------------------------------------------------------
+// Stochastic minimal engine (prototype). Pure functions of (seed, preset, macros):
+// every random decision hashes (seed, lane, bar, step, purpose), so any bar
+// renders the same however playback reaches it.
+// ---------------------------------------------------------------------------
+const TPB = 840, BAR = 3360;
+const ROLES = ['Kick', 'Snare', 'Hat', 'Rim', 'Tom/Bell', 'Shaker', 'Texture'];
+const ORNAMENT_ROLES = new Set(['Hat', 'Shaker', 'Texture']);
+const P = { FIRE: 1, VEL: 2, TIME: 3, RAT: 4, SEL: 5, MUT: 6, MISC: 7, PITCH: 8, MEM: 9, PINK: 10, CHAOS: 11, SYNC: 12 };
+
+function mix(h) { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; }
+function R(...xs) { let h = 0x811c9dc5; for (const x of xs) h = (mix(h ^ (x | 0)) + 0x9e3779b9) | 0; return mix(h) / 4294967296; }
+function gauss(...xs) { const u = Math.max(1e-9, R(...xs, 1)), v = R(...xs, 2); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v); }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function bjorklund(k, n) {
+  if (k <= 0) return Array(n).fill(0);
+  if (k >= n) return Array(n).fill(1);
+  const counts = [], rem = [k]; let div = n - k, lv = 0;
+  for (;;) { counts.push(Math.floor(div / rem[lv])); rem.push(div % rem[lv]); div = rem[lv]; lv++; if (rem[lv] <= 1) break; }
+  counts.push(div);
+  const out = [];
+  const build = l => { if (l === -1) out.push(0); else if (l === -2) out.push(1); else { for (let i = 0; i < counts[l]; i++) build(l - 1); if (rem[l] !== 0) build(l - 2); } };
+  build(lv);
+  const i = out.indexOf(1); return out.slice(i).concat(out.slice(0, i));
+}
+const rotate = (a, r) => { const n = a.length; r = ((r % n) + n) % n; return a.slice(r).concat(a.slice(0, r)); };
+
+// Metric weight of a tick inside the bar (1 = bar downbeat ... 0.1 = finest subdivisions).
+function weight(t) {
+  t = ((t % BAR) + BAR) % BAR;
+  if (t === 0) return 1; if (t % 1680 === 0) return 0.8; if (t % 840 === 0) return 0.6;
+  if (t % 420 === 0) return 0.4; if (t % 210 === 0) return 0.2; return 0.1;
+}
+
+function patToPP(s) {
+  const pp = [], gf = [];
+  for (const c of s) {
+    if (c === 'x') { pp.push(1); gf.push(0); }
+    else if (c === 'o') { pp.push(1); gf.push(1); }
+    else if (c === '?') { pp.push(0.5); gf.push(0); }
+    else if (c >= '1' && c <= '9') { pp.push((+c) / 10); gf.push(0); }
+    else { pp.push(0); gf.push(0); }
+  }
+  return { pp, gf };
+}
+const CLAVES = { son: 'x..x..x...x.x...', rumba: 'x..x...x..x.x...', bossa: 'x..x..x...x..x..', gahu: 'x..x..x...x...x.' };
+const CLAVE_ORDER = ['son', 'rumba', 'bossa', 'gahu'];
+
+const DEFAULT_MACROS = { density: 0.5, complexity: 0.5, mutation: 0.5, memory: -0.5, memLen: 4, dynamics: 0.5, feel: 0.5, ornament: 0.5, texture: 0.5, variety: 0.35 };
+
+class Engine {
+  constructor() {
+    this.seed = 1234; this.salt = 0; this.macros = { ...DEFAULT_MACROS };
+    this.locks = {}; this.mutes = new Set(); this.solos = new Set();
+    this.overrides = []; this.forced = []; this.hold = null; this.fillBar = -1;
+    this.bpm = 124; this.swing = 54;
+  }
+  load(preset) {
+    this.preset = preset;
+    this.lanes = preset.lanes.map((l, i) => ({ ...l, i }));
+    this.bpm = preset.bpm; this.swing = preset.swing;
+    this.locks = {}; this.mutes = new Set(); this.solos = new Set(); this.overrides = []; this.forced = []; this.hold = null;
+    this.reset();
+  }
+  reset() { this.S = []; this.cache = new Map(); this.memo = new Map(); }
+  invalidateFrom(b) { for (const k of [...this.cache.keys()]) if (k >= b) this.cache.delete(k); this.memo = new Map(); }
+  swingCap() { return this.bpm < 100 ? 66 : this.bpm <= 135 ? 62 : 58; }
+  swingEff() { return Math.min(this.swing + (this.macros.feel - 0.5) * 8, this.swingCap()); }
+  mutEff() {
+    const m = this.macros.memory; const lockF = m > -0.08 && m < 0.08 ? 0 : 1; // centre detent = locked
+    return clamp(this.preset.mut * this.macros.mutation * 2, 0, 1) * lockF;
+  }
+
+  // ---------------- state (patterns that evolve bar to bar) ----------------
+  initLane(l) {
+    const g = l.g, st = { len: l.len, rot: 0, k: 0, walk: 0, pp: null, gf: null, anchor: null, ca: null, clave: 0 };
+    if (g.t === 'pat') Object.assign(st, patToPP(g.s));
+    else if (g.t === 'prob') { st.pp = g.v.slice(); st.gf = g.v.map(() => 0); }
+    else if (g.t === 'metric') {
+      const res = l.res; st.pp = []; st.gf = [];
+      for (let i = 0; i < l.len; i++) {
+        const w = weight(i * res), base = (1 - g.sync) * w + g.sync * (1 - w) * 0.8;
+        st.pp.push(clamp(g.d * 1.7 * base + (w >= 0.6 ? 0.25 * (1 - g.sync) : 0), 0, 1)); st.gf.push(0);
+      }
+    } else if (g.t === 'ca') {
+      st.ca = g.init === 'seed' ? Array.from({ length: l.len }, (_, i) => R(this.seed, l.i, i, P.MISC) < 0.4 ? 1 : 0) : patToPP(g.init).pp.map(x => x > 0 ? 1 : 0);
+      st.pp = st.ca.slice(); st.gf = st.pp.map(() => 0);
+    }
+    if (l.clave) st.clave = 0;
+    if (l.kWalk) { st.k = st.pp.filter(x => x > 0.5).length; st.baseRot = 0; }
+    if (st.pp) st.anchor = st.pp.slice();
+    return st;
+  }
+  initRegs() {
+    const regs = {};
+    for (const l of this.lanes) if (l.g.t === 'reg' && !regs[l.g.id]) {
+      regs[l.g.id] = Array.from({ length: l.g.len }, (_, i) => R(this.seed, l.g.id.charCodeAt(0), i, P.MISC) < 0.45 ? 1 : 0);
+      if (!regs[l.g.id].some(x => x)) regs[l.g.id][0] = 1;
+    }
+    return regs;
+  }
+  state(b) {
+    if (!this.S.length) this.S.push({ lanes: this.lanes.map(l => this.initLane(l)), regs: this.initRegs(), changed: [], note: '' });
+    while (this.S.length <= b) this.S.push(this.step(this.S[this.S.length - 1], this.S.length));
+    return this.S[b];
+  }
+  mutable(l) { return ['pat', 'prob', 'metric'].includes(l.g.t) && !l.anchor && !l.lens; }
+  step(prev, b) {
+    const s = { lanes: prev.lanes.map(x => ({ ...x })), regs: { ...prev.regs }, changed: [], note: '' };
+    const every = this.preset.every, mut = this.mutEff();
+    const phraseEdge = b % every === 0;
+    this.lanes.forEach((l, i) => {
+      const st = s.lanes[i];
+      if (this.locks[i] != null && b >= this.locks[i].bar) { s.lanes[i] = this.locks[i].st; return; }
+      if (l.rotWalk && phraseEdge) {
+        const w = l.rotWalk; st.walk = st.walk + w.theta * (w.mu - st.walk) + w.sigma * gauss(this.seed, i, b, P.MISC) * mut * 2;
+        const r = Math.round(st.walk); if (r !== st.rot) { st.rot = r; s.changed.push([i, 'rotate']); }
+      }
+      if (l.kWalk && phraseEdge && R(this.seed, i, b, P.MUT, 3) < mut + 0.2) {
+        const k = clamp(st.k + (R(this.seed, i, b, P.MUT, 4) < 0.5 ? -1 : 1), l.kWalk.lo, l.kWalk.hi);
+        if (k !== st.k) { st.k = k; st.pp = rotate(bjorklund(k, l.len), -4); st.gf = st.pp.map(() => 0); s.changed.push([i, 'pulses ' + k]); }
+      }
+      if (l.g.t === 'ca' && b % l.g.every === 0) {
+        const n = st.ca.length, rule = l.g.rule, nx = [];
+        for (let j = 0; j < n; j++) { const c = (st.ca[(j - 1 + n) % n] << 2) | (st.ca[j] << 1) | st.ca[(j + 1) % n]; nx.push((rule >> c) & 1); }
+        let stuck = nx.every(x => x === 0) || nx.every(x => x === 1) || nx.join('') === st.ca.join('');
+        if (stuck && l.g.rule !== 184) for (let j = 0; j < n; j++) nx[j] = R(this.seed, i, b, j, P.MISC) < 0.35 ? 1 : 0;
+        st.ca = nx;
+        let pp = nx.slice(); if (l.g.xor) { const m = patToPP(l.g.xor).pp; pp = pp.map((x, j) => (x ^ (m[j] > 0 ? 1 : 0))); }
+        st.pp = pp; st.gf = pp.map(() => 0); s.changed.push([i, 'generation']);
+      }
+      if (l.clave && phraseEdge && R(this.seed, i, b, P.MUT, 5) < mut) {
+        const c = clamp(st.clave + (R(this.seed, i, b, P.MUT, 6) < 0.5 ? -1 : 1), 0, 3);
+        if (c !== st.clave) { st.clave = c; st.pp = patToPP(CLAVES[CLAVE_ORDER[c]]).pp; s.changed.push([i, CLAVE_ORDER[c] + ' clave']); }
+      }
+    });
+    if (phraseEdge) for (const id in s.regs) if (R(this.seed, id.charCodeAt(0), b, P.MUT) < mut) {
+      const r = s.regs[id].slice(), j = Math.floor(R(this.seed, id.charCodeAt(0), b, P.MUT, 1) * r.length); r[j] ^= 1;
+      if (!r.some(x => x)) r[j] = 1; s.regs[id] = r;
+      this.lanes.forEach((l, i) => { if (l.g.t === 'reg' && l.g.id === id) s.changed.push([i, 'register bit']); });
+    }
+    // anchored mutation: 1-2 lanes, small edit, bounded drift from the anchor
+    const forced = this.forced.find(f => f.bar === b);
+    if ((b > 0 && phraseEdge && R(this.seed, b, P.MUT) < mut) || forced) {
+      const cand = this.lanes.filter((l, i) => this.mutable(l) && this.locks[i] == null);
+      if (cand.length) {
+        const n = forced ? cand.length : (R(this.seed, b, P.MUT, 2) < 0.35 ? 2 : 1);
+        const pick = forced ? cand : cand.slice().sort((a, c) => R(this.seed, b, a.i, P.MUT) - R(this.seed, b, c.i, P.MUT)).slice(0, n);
+        for (const l of pick) {
+          const reps = forced ? 3 : 1;
+          for (let r = 0; r < reps; r++) {
+            const res = this.mutateLane(l, s.lanes[l.i], b, (forced ? forced.salt : 0) + r);
+            if (res) s.changed.push([l.i, res]);
+          }
+        }
+      }
+    }
+    for (const o of this.overrides) if (o.bar === b) {
+      const st = s.lanes[o.lane]; st.pp = o.pp.slice(); st.gf = o.gf.slice(); st.anchor = o.pp.slice(); st.rot = 0; s.changed.push([o.lane, 'committed']);
+    }
+    s.note = s.changed.map(([i, t]) => this.lanes[i].role + ': ' + t).join(' · ');
+    return s;
+  }
+  drift(st) { let d = 0; for (let j = 0; j < st.pp.length; j++) { const a = st.anchor[j] >= 0.5, c = st.pp[j] >= 0.5; if (a !== c) d += 1; else if (Math.abs(st.pp[j] - st.anchor[j]) > 0.15) d += 0.5; } return d; }
+  mutateLane(l, st0, b, salt) {
+    const st = st0; st.pp = st.pp.slice(); st.gf = st.gf.slice();
+    const limit = l.maxDrift || (ORNAMENT_ROLES.has(l.role) ? 5 : 3), n = st.pp.length;
+    const r = (k) => R(this.seed, l.i, b, P.MUT, 10 + k + salt * 17);
+    const d0 = this.drift(st);
+    if (d0 > 0.75 * limit) { // pull back toward the anchor
+      const diff = []; for (let j = 0; j < n; j++) if (Math.abs(st.pp[j] - st.anchor[j]) > 0.15) diff.push(j);
+      if (diff.length) { const j = diff[Math.floor(r(1) * diff.length)]; st.pp[j] = st.anchor[j]; st.gf[j] = 0; return 'back toward anchor'; }
+    }
+    for (let tries = 0; tries < 8; tries++) {
+      const op = r(2 + tries * 3), j = Math.floor(r(3 + tries * 3) * n), w = weight(j * l.res);
+      const pp = st.pp.slice(), gf = st.gf.slice(); let name;
+      if (op < 0.3 && pp[j] > 0.5 && w < 0.6) { // shift a hit one step
+        const k = (j + (r(4 + tries) < 0.5 ? -1 : 1) + n) % n; if (pp[k] > 0.2 || weight(k * l.res) >= 1) continue;
+        pp[k] = pp[j]; pp[j] = 0; name = 'shifted a hit';
+      } else if (op < 0.55 && pp[j] < 0.1 && w <= 0.4) { pp[j] = 0.35 + r(5) * 0.2; gf[j] = 1; name = 'added a ghost'; }
+      else if (op < 0.75 && pp[j] > 0 && w <= 0.4) { pp[j] = 0; gf[j] = 0; name = 'removed a weak hit'; }
+      else if (pp[j] > 0 && w < 1) { pp[j] = clamp(pp[j] + (r(6) < 0.5 ? -0.25 : 0.25), 0.1, 1); name = 'changed a chance'; }
+      else continue;
+      const trial = { ...st, pp, gf }; if (this.drift(trial) > limit) continue;
+      st.pp = pp; st.gf = gf; return name;
+    }
+    return null;
+  }
+
+  // ---------------- per-bar rendering ----------------
+  memKey(l, b, g, stepsPerBar) {
+    // returns [barKey, stepKey]: fresh, or a repeat from the memory loop
+    const m = this.macros.memory, L = this.macros.memLen;
+    let amt = m <= 0 ? 1 + m : 1; // -1 fresh .. 0 locked
+    if (!ORNAMENT_ROLES.has(l.role)) amt = 0.5 + 0.5 * amt; // structure lanes hold for the phrase
+    if (this.locks[l.i] != null) amt = 1;
+    const first = Math.floor(b * BAR / l.res);
+    if (l.mem != null && R(this.seed, l.i, g, P.MEM, 3) < l.mem) return [-7, g % l.len];
+    if (R(this.seed, l.i, b, g, P.MEM) < amt) {
+      let lb = ((b % L) + L) % L;
+      if (m > 0 && R(this.seed, b, P.MEM, 5) < m) lb = Math.floor(R(this.seed, b, P.MEM, 6) * L); // reshuffle side
+      return [lb + 1000, g - first];
+    }
+    return [b + this.salt * 100003, g];
+  }
+  ppAt(l, st, regs, pos) {
+    const g = l.g;
+    if (g.t === 'reg') { const r = regs[g.id], n = r.length; return g.taps.some(t => r[(pos + t) % n]) ? g.p : 0; }
+    if (!st.pp) return 0;
+    return st.pp[((pos - st.rot) % st.pp.length + st.pp.length) % st.pp.length];
+  }
+  texFire(l, b) { // pure, memoised: rare events with a minimum gap in bars
+    const key = l.i + ':' + b; if (this.memo.has(key)) return this.memo.get(key);
+    let out = -1;
+    if (b >= 0) {
+      const g = l.g, rate = g.rate * (l.role === 'Texture' ? this.macros.texture * 2 : 1);
+      const p = 1 - Math.exp(-rate), gap = Math.max(g.gap, l.role === 'Texture' ? 2 : 0);
+      if (R(this.seed, l.i, b, P.FIRE, 99) < p) {
+        let ok = true; for (let k = 1; k <= gap; k++) if (this.texFire(l, b - k) >= 0) { ok = false; break; }
+        if (ok) {
+          const spb = BAR / l.res;
+          if (g.slots === 'metric') { // weighted by metric strength
+            let best = 0, bw = -1; for (let j = 0; j < spb; j++) { const w = weight(j * l.res) + R(this.seed, l.i, b, j, P.MISC); if (w > bw) { bw = w; best = j; } } out = best;
+          } else out = g.slots[Math.floor(R(this.seed, l.i, b, P.MISC, 2) * g.slots.length)] % spb;
+        }
+      }
+    }
+    this.memo.set(key, out); return out;
+  }
+  render(b) {
+    if (this.hold) return this.hold.bars[((b - this.hold.from) % this.hold.bars.length + this.hold.bars.length) % this.hold.bars.length];
+    if (this.cache.has(b)) return this.cache.get(b);
+    if (b > 0 && !this.cache.has(b - 1)) { // bars render in order, so history-dependent rules stay deterministic
+      let k = b - 1; while (k > 0 && !this.cache.has(k - 1)) k--;
+      for (; k < b; k++) this.render(k);
+    }
+    let best = null, prevSync = b > 0 && this.cache.has(b - 1) ? this.cache.get(b - 1).sync : 0;
+    for (let tryN = 0; tryN < 4; tryN++) {
+      const r = this.renderTry(b, tryN);
+      if (!best || r.sync < best.sync) best = r;
+      if (r.sync <= 0.6 && !(r.sync > 0.45 && prevSync > 0.45)) { best = r; break; }
+      best.rerolls = tryN + 1;
+    }
+    best.bar = b; this.cache.set(b, best); return best;
+  }
+  renderTry(b, tryN) {
+    const S = this.state(b), M = this.macros, ev = [], cells = [], sw = this.swingEff();
+    const fired = this.lanes.map(() => new Map());
+    const isFill = b === this.fillBar;
+    let texUsed = !this.hold && this.cache.has(b - 1) && this.cache.get(b - 1).events.some(x => this.lanes[x.l].role === 'Texture'); // at most one Texture per 2 bars
+    const tickMs = 60000 / this.bpm / TPB, cap = Math.min(20, 0.15 * 210 * tickMs);
+    for (const l of this.lanes) {
+      const st = S.lanes[l.i], spb = BAR / l.res, first = Math.floor(b * BAR / l.res), lc = [];
+      let len = l.len; if (l.lens) len = l.lens[Math.floor(b / l.lensEvery) % l.lens.length];
+      let phaseRot = 0, phaseOff = 0; if (l.phase) { const tot = b * l.phase; phaseRot = Math.floor(tot / l.res); phaseOff = tot % l.res; }
+      const rotE = l.rotEvery ? Math.floor(b / l.rotEvery) : 0;
+      const morph = l.morph ? 0.5 - 0.5 * Math.cos(6.2831853 * b / l.morph) : 1;
+      let prevHit = false, hawk = [], drunkPos = null, clusters = 0;
+      for (let s = 0; s < spb; s++) {
+        const g = first + s, tick = s * l.res, w = weight(tick);
+        let pos = l.lens ? s % len : g % len;
+        if (l.drunk) { if (drunkPos == null) drunkPos = g % len; else { const r = R(this.seed, l.i, b, s, P.MISC); drunkPos = (drunkPos + (r < 0.05 ? 0 : r < 0.15 ? 2 : 1)) % len; } pos = drunkPos; }
+        pos = ((pos - phaseRot - rotE) % len + len) % len;
+        const [kb, ks] = this.memKey(l, b, g, spb);
+        const rr = (p, x = 0) => R(this.seed, l.i, kb, ks, p, x, tryN * 7919);
+        let p = 0, ghost = false;
+        const gt = l.g.t;
+        if (gt === 'pat' || gt === 'prob' || gt === 'metric' || gt === 'ca' || gt === 'reg') {
+          p = this.ppAt(l, st, S.regs, l.lens ? pos % st.pp.length : pos); ghost = st.gf ? !!st.gf[((pos - st.rot) % st.gf.length + st.gf.length) % st.gf.length] : false;
+          if (l.lens && pos >= len) p = 0;
+        } else if (gt === 'markov') {
+          const learn = l.g.learn; const lp = learn[pos % learn.length] === 'x';
+          p = (lp ? 0.8 : 0.1 * w + 0.04) * (prevHit ? 0.45 : 1) * (0.6 + 0.4 * l.g.temp);
+        } else if (gt === 'hawkes') {
+          let lam = l.g.p0 * (0.7 + 0.6 * w); for (const h of hawk) lam += l.g.a * Math.exp(-(s - h) / l.g.tau);
+          p = clusters >= l.g.max ? 0 : clamp(lam, 0, 0.9);
+        } else if (gt === 'pois') { p = this.texFire(l, b) === s ? 1 : 0; }
+        else if (gt === 'not') {
+          const o = this.lanes[l.g.of], os = S.lanes[o.i], opos = g % o.len;
+          const op = this.ppAt(o, os, S.regs, opos), of = fired[o.i].get(tick);
+          p = op < 0.5 ? 1 : (!of ? l.g.take : 0);
+        } else if (gt === 'alt') { const of = fired[l.g.of].get(tick); p = of ? 0 : 1; }
+        else if (gt === 'tihai') {
+          const ph = l.g.phrase, k = Math.floor(b / ph), on = q => R(this.seed, l.i, q, P.MISC, 41) < l.g.p;
+          if ((b + 1) % ph === 0 && on(k)) p = [4, 5, 6, 9, 10, 11, 14, 15].includes(s) ? 1 : 0;
+          if (b % ph === 0 && b > 0 && on(k - 1) && s === 0) p = 1;
+        }
+        // conditions, fills, khali
+        if (l.cond) for (const [cs, a, bb] of l.cond) if (cs === pos) { if (b % bb !== a - 1) p = 0; }
+        if (l.khali && b % l.khali.of === l.khali.bar && s > 0) p *= l.khali.mult;
+        if (l.fill && (l.fill.includes((b % Math.max(...l.fill)) + 1) || isFill)) {
+          if (l.fillPat) { const f = patToPP(l.fillPat); p = f.pp[pos % f.pp.length]; ghost = !!f.gf[pos % f.gf.length]; }
+          else if (w <= 0.4) p = Math.max(p, 0.35);
+        } else if (isFill && w <= 0.4 && ['Snare', 'Rim', 'Tom/Bell', 'Hat'].includes(l.role)) p = Math.max(p, 0.3);
+        if (l.morphDuck) p *= (1 - morph * 0.9);
+        if (l.chaos) p = clamp(p + l.chaos * (R(this.seed, l.i, b, P.CHAOS) - 0.5) * (p > 0 ? 1 : 0.6), 0, 1);
+        // macros on non-anchor lanes
+        const anchor = l.anchor && !(l.role === 'Texture');
+        if (!anchor && gt !== 'pois' && gt !== 'tihai' && gt !== 'not' && gt !== 'alt') {
+          const d = M.density, c = M.complexity;
+          if (p > 0 && p < 1 || (p === 1 && w < 0.6)) p = d < 0.5 ? p * (0.15 + 1.7 * d) : p + (1 - p) * (d - 0.5) * 0.8;
+          if (p === 0 && d > 0.6 && w <= 0.4 && gt !== 'reg') p = (d - 0.6) * 0.35 * (c > 0.5 ? 1 - w : w + 0.2);
+          if (p > 0) p *= 1 + (c - 0.5) * (w <= 0.2 ? 0.8 : w >= 0.6 ? -0.5 : 0);
+          if (l.ghost && p === 0) p = l.ghost * (1 - w) * M.ornament * 2;
+          p = Math.min(clamp(p, 0, 1), l.pf[1] > 0 ? Math.max(l.pf[1], 0.05) : 1);
+        }
+        if (l.role === 'Texture' && gt !== 'pois') p *= M.texture * 2;
+        // rulebook guards
+        if (l.role === 'Kick' && s === 0 && p > 0 && (l.anchor || l.lockDown)) p = l.anchor ? 1 : Math.max(p, 0.97);
+        if (l.notPrevStep) for (const [a, bb] of l.notPrevStep) if (pos === a && fired[l.i].get(bb * l.res)) p = 0;
+        let hit = rr(P.FIRE) < p;
+        if (hit && l.role === 'Texture') { if (texUsed) hit = false; else texUsed = true; }
+        lc.push({ p: clamp(p, 0, 1), hit, ghost });
+        prevHit = hit;
+        if (!hit) continue;
+        if (gt === 'hawkes') { hawk.push(s); clusters = hawk.filter(h => s - h < 4).length; }
+        fired[l.i].set(tick, true);
+        // velocity: metric shape + spread + accents
+        const kExp = ORNAMENT_ROLES.has(l.role) ? 0.6 : 1.0, dyn = M.dynamics * 2;
+        let v = l.vel[0] * (0.72 + 0.28 * Math.pow(w, kExp) * dyn);
+        v += Math.min(l.vel[1], 0.12) * dyn * (rr(P.VEL) * 2 - 1);
+        if (l.acc.includes(pos)) v += 0.12 * dyn;
+        if (ghost) v *= 0.45;
+        if (l.velMul) v *= l.velMul;
+        if (gt === 'tihai') v = s >= 14 || s === 0 ? 0.95 : 0.7;
+        v = clamp(v, 0.05, 1);
+        // timing (ms offsets) — anchors never jitter
+        let off = 0;
+        if (l.role !== 'Kick' && tick % 420 === 210 && l.res <= 210) off += (sw / 100 - 0.5) * 420 * tickMs;
+        if (l.swingT && (l.res === 280 || l.res === 140)) {
+          let tw = l.swingT.slice(); if (tw.reduce((a, x) => a + x, 0) === 100) tw = [0, tw[0], tw[0] + tw[1]];
+          const j = g % 3, even = j * 100 / 3, uneven = tw[j]; off += ((uneven - even) * morph / 100) * 3 * l.res * tickMs;
+        }
+        if (l.nudge) off += l.nudge;
+        off += phaseOff * tickMs;
+        if (!(l.anchor || l.role === 'Kick')) {
+          const feel = M.feel * 2, jit = Math.min(l.jit, 15);
+          let dr = 0;
+          if (l.drift === 'pink' || l.drift === 'brown') { const o0 = l.drift === 'brown' ? 3 : 0; for (let k = o0; k < o0 + 5; k++) dr += R(this.seed, l.i, g >> k, k, P.PINK) - 0.5; dr = dr / 2.5 * Math.min(jit, 4); }
+          const wj = (l.drift === 'white' || !l.drift ? Math.min(jit, 2) : Math.min(jit, 2) * 0.5) * (rr(P.TIME) * 2 - 1);
+          off += clamp((dr + wj) * feel, -cap, cap);
+          if (l.akufen) off += 0;
+        }
+        // ratchets / rolls
+        let rat = null;
+        const rp = l.rat * M.ornament * 2;
+        if (l.rep && (!l.repSteps || l.repSteps.includes(pos)) && rr(P.RAT) < (l.repSteps ? 0.6 : Math.max(rp, 0.08) * 1.5)) rat = l.rep;
+        else if (rp > 0 && rr(P.RAT) < rp && w < 0.6) rat = { n: 2 + (rr(P.RAT, 1) < 0.3 ? 1 : 0), pace: 0, velEnd: 0.6 };
+        // sample choice
+        const sel = this.selectSlice(l, pos, w, v, g, b, rr);
+        const pitch = l.pitch ? l.pitch[Math.floor(R(this.seed, l.i, tick, P.PITCH) * l.pitch.length)] : 0;
+        ev.push({ l: l.i, t: tick, off, v, sel, pitch, rat, res: l.res, startMs: l.akufen ? rr(P.MISC, 3) * 40 : 0, excerpt: !!l.excerpt });
+      }
+      cells.push({ lane: l.i, spb, cells: lc, len, pos0: first % len });
+    }
+    // syncopation (Longuet-Higgins & Lee style) on a 16-step grid, Texture excluded
+    const W = [0, -4, -3, -4, -2, -4, -3, -4, -1, -4, -3, -4, -2, -4, -3, -4], on = Array(16).fill(0);
+    let count = 0;
+    for (const e of ev) { const L = this.lanes[e.l]; if (L.role === 'Texture') continue; on[Math.round(e.t / 210) % 16] = 1; count++; }
+    let syn = 0, n = 0;
+    for (let i = 0; i < 16; i++) if (on[i]) {
+      n++; let j = (i + 1) % 16; while (W[j] <= W[i] && j !== i) j = (j + 1) % 16;
+      if (j !== i && !on[j]) syn += W[j] - W[i];
+    }
+    const sync = n ? syn / (4 * n) : 0;
+    return { events: ev, cells, sync, onsets: count, state: S, rerolls: 0 };
+  }
+  selectSlice(l, pos, w, v, g, b, rr) {
+    let variety = l.akufen ? 1 : Math.min(this.macros.variety, 0.5);
+    if (l.sel === 'fixed' || l.anchor && l.role !== 'Hat') variety = Math.min(variety, 0.05);
+    if (rr(P.SEL) >= variety) return 0;
+    const pol = l.sel, r = rr(P.SEL, 1);
+    if (pol === 'round_robin') return 1 + (g % 6);           // cycles of 7 incl. rank 0
+    if (pol === 'by_velocity') return 1 + Math.floor((1 - v) * 6);
+    if (pol === 'random_weighted' || l.akufen) return 1 + Math.floor(r * r * 7);
+    return w > 0.5 ? 1 : 2 + Math.floor(r * 6);                 // by metric position
+  }
+}
+</script>
+<script>{
+const $ = id => document.getElementById(id);
+const COLORS = { Kick: '#F09A86', Snare: '#EBB487', Rim: '#D9C27A', Hat: '#93D8CA', 'Tom/Bell': '#93B6DD', Shaker: '#AECDA4', Texture: '#DDA7B8' };
+// Triangle tilt for a slice's rank in its pool: main slice upright, alternatives lean right/left by 14° steps
+const tilt = k => k <= 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 14;
+// Which pool rank an event actually plays (same rule as playEvent)
+function rankFor(e, role) { const pl = ctx ? pool(role) : null, n = pl ? pl.length : 6; let k = Math.min(e.sel, n - 1); if (e.pitch && pl && pl !== kit.synth[role]) k = Math.min(Math.abs(e.pitch) % n, n - 1); return k; }
+const RES_NAME = { 840: '1/4', 420: '1/8', 210: '1/16', 105: '1/32', 280: '1/8T', 140: '1/16T', 168: '1/16Q', 120: '1/16S' };
+const MACROS = [
+  ['density', 'Density', 'Adds or removes hits in order of beat strength. Anchor hits stay.', 0, 1],
+  ['complexity', 'Complexity', 'Moves weight onto weak and off-beat steps.', 0, 1],
+  ['mutation', 'Mutation', 'How likely lanes are edited at each phrase boundary.', 0, 1],
+  ['memory', 'Memory', 'Left: fresh dice every bar. Centre: locked loop, no mutation. Right: the loop replays in shuffled order.', -1, 1],
+  ['dynamics', 'Dynamics', 'Accent depth and velocity spread.', 0, 1],
+  ['feel', 'Feel', 'Swing offset and timing drift (kick never drifts).', 0, 1],
+  ['ornament', 'Ornament', 'Ratchets, rolls and ghost notes.', 0, 1],
+  ['texture', 'Texture', 'How often Texture accents play (never more than one per two bars).', 0, 1],
+  ['variety', 'Variety', 'How often a hit uses an alternative slice. The first slice keeps at least half the hits.', 0, 1],
+];
+const E = new Engine();
+let ctx = null, master, kitBus, texBus, playing = false, tb = 0, eb0 = 0, nextBarTime = 0, evIdx = 0, timer = null;
+let presetIdx = 0, pendingPreset = null, seedLocked = false, kit = { synth: null, rec: null, use: 'synth' };
+const barTimes = []; let shownBar = -1; const history = []; let holdSel = null;
+const lastSrc = {};
+// Per-role pitch: Tune (semitones), Bend (start offset that glides home), Drift (random per hit), Snap (pitched slices to the nearest semitone)
+const PITCH_DEF = { tune: 0, bend: 0, drift: 0, snap: false };
+let pitchP = Object.fromEntries(ROLES.map(r => [r, { ...PITCH_DEF }]));
+const BEND_SEC = 0.07;
+const noteName = f => { const m = 69 + 12 * Math.log2(f / 440), n = Math.round(m), c = Math.round((m - n) * 100); return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1) + (c ? (c > 0 ? ' +' : ' ') + c + 'c' : ''); };
+function snapRatio(sl, role) { if (!pitchP[role].snap || !sl.f0) return 1; const m = 69 + 12 * Math.log2(sl.f0 / 440); return Math.pow(2, (Math.round(m) - m) / 12); }
+function baseRate(sl, role) { return Math.pow(2, pitchP[role].tune / 12) * snapRatio(sl, role); }
+
+// ---------------- persistence (one viewer's convenience only) ----------------
+const KEY = 'stochmin.v1';
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ presetIdx, macros: E.macros, seed: E.seed, pitch: pitchP })); } catch (e) {} }
+function restore() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (s.pitch) for (const r of ROLES) pitchP[r] = { ...PITCH_DEF, ...(s.pitch[r] || {}) }; presetIdx = s.presetIdx | 0; Object.assign(E.macros, s.macros || {}); E.seed = s.seed | 0 || 1234; } } catch (e) {} }
+
+// ---------------- synth kit ----------------
+function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
+function makeBuf(sr, secs, fn) { const n = Math.floor(sr * secs), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); fn(d, sr, n); return b; }
+function normalize(buf, db) { const d = buf.getChannelData(0); let m = 1e-9; for (const x of d) m = Math.max(m, Math.abs(x)); const g = Math.pow(10, db / 20) / m; for (let i = 0; i < d.length; i++) d[i] *= g; return buf; }
+const ROLE_DB = { Kick: -2, Snare: -6, Hat: -11, Rim: -9, 'Tom/Bell': -9, Shaker: -13, Texture: -15 };
+function synthKit() {
+  const sr = ctx.sampleRate, K = {};
+  const gen = {
+    Kick: v => makeBuf(sr, 0.5, (d, sr, n) => { let ph = 0; const f0 = 44 + v * 5, f1 = 150 + v * 22, dk = 0.16 + v * 0.03; for (let i = 0; i < n; i++) { const t = i / sr, f = f0 + (f1 - f0) * Math.exp(-t / 0.03); ph += 6.2832 * f / sr; d[i] = Math.sin(ph) * Math.exp(-t / dk) + (t < 0.004 ? (1 - t / 0.004) * 0.4 : 0); } }),
+    Snare: v => makeBuf(sr, 0.35, (d, sr, n) => { const r = lcg(11 + v); let lp = 0, hp = 0, prev = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); lp += (w - lp) * (0.35 + v * 0.06); hp = lp - prev; prev = lp; d[i] = hp * 1.6 * Math.exp(-t / (0.09 + v * 0.015)) + Math.sin(6.2832 * (178 + v * 14) * t) * 0.7 * Math.exp(-t / 0.05); } }),
+    Hat: v => makeBuf(sr, 0.18, (d, sr, n) => { const r = lcg(23 + v); let a = 0, b = 0; const dk = 0.022 + v * 0.011; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h1 = w - a; a = w; const h2 = h1 - b; b = h1; const met = Math.sign(Math.sin(6.2832 * 3270 * t)) * Math.sign(Math.sin(6.2832 * (5120 + v * 300) * t)); d[i] = (h2 * 0.8 + met * 0.25) * Math.exp(-t / dk); } }),
+    Rim: v => makeBuf(sr, 0.08, (d, sr, n) => { const r = lcg(31 + v); for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.sin(6.2832 * (1650 + v * 140) * t) * Math.exp(-t / 0.012) + Math.sin(6.2832 * (520 + v * 40) * t) * 0.5 * Math.exp(-t / 0.018) + r() * 0.5 * Math.exp(-t / 0.002); } }),
+    'Tom/Bell': v => makeBuf(sr, 0.9, (d, sr, n) => { const f = 290 + v * 45, P = [[1, 1, 0.35], [2.76, 0.55, 0.18], [5.4, 0.3, 0.09], [8.93, 0.14, 0.05]]; for (let i = 0; i < n; i++) { const t = i / sr; let s = 0; for (const [m, a, dk] of P) s += a * Math.sin(6.2832 * f * m * t) * Math.exp(-t / dk); d[i] = s * Math.min(1, t / 0.0015); } }),
+    Shaker: v => makeBuf(sr, 0.22, (d, sr, n) => { const r = lcg(41 + v); let a = 0; const at = 0.012 + v * 0.004, dk = 0.05 + v * 0.012; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h = w - a; a = w * 0.6; d[i] = h * Math.min(1, t / at) * Math.exp(-Math.max(0, t - at) / dk) * (0.7 + 0.3 * Math.sin(6.2832 * 38 * t)); } }),
+    Texture: v => makeBuf(sr, 2.6, (d, sr, n) => { const r = lcg(53 + v); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const c = 0.02 + 0.06 * (0.5 + 0.5 * Math.sin(6.2832 * (0.6 + v * 0.15) * t)); lp += (w - lp) * c; d[i] = lp * 3 * Math.min(1, t / 0.7) * Math.exp(-Math.max(0, t - 0.9) / 0.6); } }),
+  };
+  for (const role of ROLES) K[role] = Array.from({ length: 6 }, (_, v) => { const buf = normalize(gen[role](v), ROLE_DB[role] - v * 0.6); return { id: v + 1, buf, name: 'synth ' + (v + 1), delay: onsetDelay(buf.getChannelData(0), sr) }; });
+  return K;
+}
+// perceived-onset delay: time from first sound to half of peak envelope (capped at 30 ms)
+function onsetDelay(d, sr) {
+  let pk = 0; for (let i = 0; i < Math.min(d.length, sr * 0.25); i++) pk = Math.max(pk, Math.abs(d[i]));
+  let s = 0; while (s < d.length && Math.abs(d[s]) < pk * 0.05) s++;
+  let e = s; while (e < d.length && Math.abs(d[e]) < pk * 0.5) e++;
+  return Math.min(0.03, (e - s) / sr);
+}
+
+// ---------------- audio ----------------
+function ensureAudio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.15;
+  master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp); comp.connect(ctx.destination);
+  kitBus = ctx.createGain(); kitBus.connect(master); texBus = ctx.createGain(); texBus.connect(master);
+  kit.synth = synthKit(); renderPools();
+}
+function pool(role) { const rec = kit.use === 'rec' && kit.rec && kit.rec[role] && kit.rec[role].length ? kit.rec[role] : null; return rec || kit.synth[role]; }
+function playEvent(e, t) {
+  const L = E.lanes[e.l];
+  if (E.mutes.has(e.l) || (E.solos.size && !E.solos.has(e.l))) return;
+  const pl = pool(L.role); if (!pl || !pl.length) return;
+  const fromRec = pl !== kit.synth[L.role];
+  let sl = pl[Math.min(e.sel, pl.length - 1)], rate = 1;
+  if (e.pitch) { if (fromRec) sl = pl[Math.min(Math.abs(e.pitch) % pl.length, pl.length - 1)]; else rate = Math.pow(2, e.pitch / 12); }
+  const P = pitchP[L.role];
+  let dr = P.drift ? (R(E.seed, e.l, shownBarFor(t), e.t, 61) * 2 - 1) * P.drift : 0;
+  if (L.role === 'Tom/Bell') dr = clamp(dr, -0.35, 0.35); // no melodies from bells (mapping rule)
+  rate *= baseRate(sl, L.role) * Math.pow(2, dr / 12);
+  t = Math.max(ctx.currentTime + 0.002, t - sl.delay);
+  const hits = e.rat ? e.rat.n : 1, stepSec = e.res * 60 / E.bpm / TPB;
+  let tt = t;
+  for (let k = 0; k < hits; k++) {
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = sl.buf;
+    if (P.bend) { src.playbackRate.setValueAtTime(rate * Math.pow(2, P.bend / 12), tt); src.playbackRate.exponentialRampToValueAtTime(rate, tt + BEND_SEC); }
+    else src.playbackRate.value = rate;
+    const v = e.v * (e.rat ? 1 + (e.rat.velEnd - 1) * (k / Math.max(1, hits - 1)) : 1);
+    g.gain.value = Math.pow(v, 1.6);
+    src.connect(g); g.connect(L.role === 'Texture' ? texBus : kitBus);
+    const off = Math.min(e.startMs / 1000, sl.buf.duration * 0.5);
+    let dur = sl.buf.duration - off;
+    if (e.excerpt && L.role === 'Texture') dur = Math.min(dur, 4 * 60 / E.bpm * (1 + (e.v > 0.5 ? 1 : 0)));
+    // choke: a new hit before 70% of the last one's length fades it (never a hard cut)
+    const last = lastSrc[e.l];
+    if (last && tt < last.t + 0.7 * last.len) { try { last.g.gain.setTargetAtTime(0, tt, 0.008); } catch (x) {} }
+    src.start(tt, off, dur);
+    lastSrc[e.l] = { g, t: tt, len: dur / rate };
+    if (L.role === 'Texture') { kitBus.gain.setTargetAtTime(0.794, tt, 0.05); kitBus.gain.setTargetAtTime(1, tt + Math.min(dur, 2), 0.3); }
+    if (e.rat) { const base = stepSec / hits; tt += base * Math.pow(1 + e.rat.pace, k); }
+  }
+}
+
+const shownBarFor = t => { let b = tb; for (const [bb, bt] of barTimes) if (bt <= t) b = bb; return b; };
+// ---------------- transport ----------------
+const tickSec = () => 60 / E.bpm / TPB;
+function barRender(b) { const r = E.render(b - eb0); if (!r.sorted) r.sorted = r.events.slice().sort((a, c) => (a.t * tickSec() * 1000 + a.off) - (c.t * tickSec() * 1000 + c.off)); return r; }
+function schedule() {
+  const ahead = ctx.currentTime + 0.12;
+  for (let guard = 0; guard < 4; guard++) {
+    const r = barRender(tb), barDur = 4 * 60 / E.bpm;
+    while (evIdx < r.sorted.length) {
+      const e = r.sorted[evIdx], t = nextBarTime + e.t * tickSec() + e.off / 1000;
+      if (t > ahead) return;
+      playEvent(e, t); evIdx++;
+    }
+    if (nextBarTime + barDur > ahead) return;
+    tb++; nextBarTime += barDur; evIdx = 0;
+    if (pendingPreset != null) { loadPreset(pendingPreset, true); pendingPreset = null; eb0 = tb; }
+    barTimes.push([tb, nextBarTime]); if (barTimes.length > 8) barTimes.shift();
+  }
+}
+function start() {
+  ensureAudio(); ctx.resume();
+  playing = true; tb = 0; eb0 = 0; evIdx = 0; E.reset(); nextBarTime = ctx.currentTime + 0.08;
+  barTimes.length = 0; barTimes.push([0, nextBarTime]); history.length = 0;
+  timer = setInterval(schedule, 25); schedule();
+  $('play').textContent = '[ STOP ]'; $('play').classList.add('on'); $('play').setAttribute('aria-pressed', 'true');
+  requestAnimationFrame(frame);
+}
+function stop() {
+  playing = false; clearInterval(timer);
+  $('play').textContent = '[ PLAY ]'; $('play').classList.remove('on'); $('play').setAttribute('aria-pressed', 'false');
+  $('playhead').style.display = 'none'; shownBar = -1;
+}
+const curEB = () => (shownBar >= 0 ? shownBar : tb) - eb0;
+function changedFrom() { return playing ? Math.max(tb - eb0 + 1, 0) : 0; } // engine bar from which changes apply
+function invalidate(states) {
+  const b = changedFrom();
+  if (states) E.S.length = Math.min(E.S.length, b);
+  E.invalidateFrom(b);
+}
+
+// ---------------- UI: grid ----------------
+let laneEls = [];
+function buildGrid() {
+  $('nums').innerHTML = Array.from({ length: 16 }, (_, i) => `<div class="${i % 4 ? '' : 'b'}" style="left:${((i + 0.5) / 16 * 100).toFixed(3)}%">${i + 1}</div>`).join('');
+  const host = $('lanes'); host.innerHTML = ''; laneEls = [];
+  E.lanes.forEach((l, i) => {
+    const row = document.createElement('div'); row.className = 'lane'; row.style.setProperty('--c', COLORS[l.role]);
+    const spb = BAR / l.res, gen = { pat: 'pattern', prob: 'probability map', metric: 'metric weights', reg: 'shift register', ca: 'cellular automaton ' + (l.g.rule || ''), hawkes: 'cluster cloud', pois: 'rare accents', markov: 'Markov', not: 'interlock', tihai: 'tihai cadence', alt: 'alternating' }[l.g.t];
+    const info = `${l.role} · ${gen}${l.len !== spb ? ' · loops every ' + l.len + ' steps' : ''}${l.anchor ? ' · anchor' : ''}`;
+    let steps = '';
+    for (let j = 0; j < spb; j++) { const x = ((j + 0.5) / spb * 100).toFixed(3); steps += `<i class="tr" style="left:${x}%;width:0"></i><i class="st${(j * l.res) % 840 === 0 ? ' b' : ''}" style="left:${x}%"></i>`; }
+    row.innerHTML = `<div class="lname" title="${info}"><span class="mk"></span><span class="nm">${l.role}</span><span class="sl"></span><span class="rs">${RES_NAME[l.res] || ''}${l.len !== spb ? '·' + l.len : ''}</span>
+      <span class="lb"><button data-a="prev" title="Previous main slice for ${l.role}">‹</button><button data-a="next" title="Next main slice for ${l.role}">›</button><button data-a="lock" title="Freeze this lane">L</button><button data-a="mute" title="Mute">M</button><button data-a="solo" title="Solo">S</button></span></div>
+      <div class="track">${steps}</div>`;
+    row.querySelector('.lb').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) laneAction(i, b.dataset.a, b); });
+    host.appendChild(row);
+    laneEls.push({ row, st: [...row.querySelectorAll('.st')], tr: [...row.querySelectorAll('.tr')], sn: row.querySelector('.sl'), spb });
+  });
+  updateSliceNames();
+  showBar(0, true);
+}
+function updateSliceNames() { E.lanes.forEach((l, i) => { const pl = ctx ? pool(l.role) : null; laneEls[i].sn.textContent = pl ? 's' + pl[0].id + ' · ' + pl[0].name : 'synth kit'; }); }
+function laneAction(i, a, btn) {
+  if (!a) return;
+  if (a === 'mute') { E.mutes.has(i) ? E.mutes.delete(i) : E.mutes.add(i); btn.classList.toggle('on'); }
+  if (a === 'solo') { E.solos.has(i) ? E.solos.delete(i) : E.solos.add(i); btn.classList.toggle('on'); }
+  if (a === 'lock') {
+    const b = changedFrom();
+    if (E.locks[i] != null) delete E.locks[i];
+    else { const st = E.state(Math.max(0, b - 1)).lanes[i]; E.locks[i] = { bar: b, st: { ...st } }; }
+    btn.classList.toggle('on'); invalidate(true);
+  }
+  if (a === 'prev' || a === 'next') {
+    if (!ctx) ensureAudio();
+    const pl = pool(E.lanes[i].role); if (a === 'next') pl.push(pl.shift()); else pl.unshift(pl.pop());
+    updateSliceNames(); renderPools(); audition(pl[0], E.lanes[i].role);
+  }
+}
+function showBar(eb, force) {
+  if (eb < 0) eb = 0;
+  const r = E.render(eb), stepSec = l => l.res * 60 / E.bpm / TPB;
+  r.cells.forEach((c, i) => {
+    const els = laneEls[i]; if (!els) return;
+    const L = E.lanes[i], pl = ctx ? pool(L.role) : null;
+    const ring = pl ? pl[0].buf.duration / stepSec(L) : 1; // sound length in steps
+    const vel = new Map(); for (const e of r.events) if (e.l === i) vel.set(Math.round(e.t / L.res), e);
+    c.cells.forEach((x, j) => {
+      const st = els.st[j], tr = els.tr[j]; if (!st) return;
+      st.classList.remove('p', 'h', 'g', 'alt'); let d = 3, rot = 0;
+      st.removeAttribute('title');
+      if (x.hit) {
+        const ev = vel.get(j), v = ev ? ev.v : 0.7, k = ev ? rankFor(ev, L.role) : 0;
+        d = Math.round(9 + 10 * v); rot = tilt(k);
+        st.classList.add(x.ghost ? 'g' : 'h'); if (k) st.classList.add('alt');
+        st.title = k ? `alternative slice (rank ${k + 1}), ${rot > 0 ? '+' : ''}${rot}°` : 'main slice';
+      }
+      else if (x.p > 0.02) { d = Math.round(3 + 5 * x.p); st.classList.add('p'); }
+      st.style.width = st.style.height = d + 'px'; st.style.margin = `-${d / 2}px 0 0 -${d / 2}px`; st.style.setProperty('--r', rot + 'deg');
+      let nxt = els.spb; for (let k = j + 1; k < c.cells.length; k++) if (c.cells[k].hit) { nxt = k; break; }
+      const len = x.hit ? Math.min(ring, nxt - j, els.spb - j - 0.5) : 0;
+      tr.style.width = len > 0.6 ? `calc(${(len / els.spb * 100).toFixed(3)}% - ${d / 2 + 4}px)` : '0';
+      tr.style.marginLeft = (d / 2 + 4) + 'px';
+    });
+  });
+  const st = E.state(eb);
+  for (const [i] of st.changed) { const row = laneEls[i] && laneEls[i].row; if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+  const every = E.preset.every, toNext = every - (eb % every);
+  const band = r.sync <= 0.25 ? 'minimal' : r.sync <= 0.45 ? 'groove' : 'high';
+  $('status').innerHTML = `<span>BAR <b>${eb + 1}</b></span><span>MUTATION IN <b>${toNext}</b></span><span>SYNC <b>${r.sync.toFixed(2)}</b> ${band}</span><span>HITS <b>${r.onsets}</b></span>${E.hold ? '<span><b>HOLDING ' + E.hold.bars.length + '</b></span>' : ''}<span id="change">${st.note ? 'changed: ' + st.note : ''}</span>`;
+}
+
+// ---------------- UI: history ----------------
+function drawHistory() {
+  const cv = $('hist'), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const n = 32, cw = W / n, nl = Math.max(1, E.lanes.length);
+  const css = getComputedStyle(document.body), ink = css.color;
+  history.forEach((h, k) => {
+    const x = (n - history.length + k) * cw;
+    const sel = holdSel && h.tb >= holdSel[0] && h.tb <= holdSel[1];
+    if (sel) { c.fillStyle = 'rgba(127,209,193,.18)'; c.fillRect(x + 1, 2, cw - 2, H - 4); }
+    if (h.tb === shownBar) { c.strokeStyle = '#7FD1C1'; c.lineWidth = 1; c.strokeRect(x + 1, 2, cw - 2, H - 4); }
+    for (const e of h.r.events) {
+      const L = h.lanes[e.l]; if (!L) continue;
+      c.fillStyle = COLORS[L.role]; c.globalAlpha = 0.35 + 0.65 * e.v;
+      c.fillRect(x + 2 + (e.t / BAR) * (cw - 4), 6 + (e.l / nl) * (H - 12), Math.max(1.5, cw / 18), Math.max(2, (H - 12) / nl - 2));
+    }
+    c.globalAlpha = 1;
+  });
+  c.fillStyle = '#34362E'; c.globalAlpha = 1; for (let k = 1; k < n; k++) c.fillRect(k * cw, 4, 1, H - 8); c.globalAlpha = 1;
+}
+$('hist').addEventListener('click', ev => {
+  const cv = $('hist'), n = 32, k = Math.floor(ev.offsetX / (cv.clientWidth / n)) - (n - history.length);
+  const h = history[k]; if (!h || h.preset !== presetIdx) return;
+  if (ev.shiftKey && holdSel) holdSel = [Math.min(holdSel[0], h.tb), Math.max(holdSel[1], h.tb)];
+  else holdSel = [h.tb, h.tb];
+  const bars = history.filter(x => x.tb >= holdSel[0] && x.tb <= holdSel[1] && x.preset === presetIdx).map(x => x.r);
+  E.hold = { from: changedFrom(), bars };
+  $('release').disabled = false; $('commit').disabled = bars.length !== 1 ? true : false;
+  $('hhint').textContent = `Holding ${bars.length} bar${bars.length > 1 ? 's' : ''} on loop from the next bar. Commit makes ${bars.length > 1 ? 'a single held bar' : 'it'} the new anchor.`;
+  drawHistory();
+});
+function releaseHold() { E.hold = null; holdSel = null; invalidate(false); $('release').disabled = true; $('commit').disabled = true; $('hhint').textContent = 'History: the last 32 bars. Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it.'; drawHistory(); }
+$('release').onclick = releaseHold;
+$('commit').onclick = () => {
+  if (!E.hold || E.hold.bars.length !== 1) return;
+  const r = E.hold.bars[0], b = changedFrom();
+  E.lanes.forEach((l, i) => {
+    const spb = BAR / l.res; if (l.len !== spb || !['pat', 'prob', 'metric'].includes(l.g.t)) return;
+    const pp = Array(spb).fill(0), gf = Array(spb).fill(0);
+    for (const e of r.events) if (e.l === i) { const s = Math.round(e.t / l.res); pp[s] = 1; gf[s] = e.v < 0.4 ? 1 : 0; }
+    E.overrides.push({ bar: b, lane: i, pp, gf });
+  });
+  E.hold = null; holdSel = null; invalidate(true);
+  $('release').disabled = true; $('commit').disabled = true; $('hhint').textContent = 'Committed: that bar is now the anchor, and mutation continues from it.';
+};
+
+// ---------------- animation frame ----------------
+function frame() {
+  if (!playing) return;
+  let cur = null; for (const [b, t] of barTimes) if (t <= ctx.currentTime) cur = [b, t];
+  if (cur) {
+    if (cur[0] !== shownBar) {
+      shownBar = cur[0];
+      const eb = shownBar - eb0;
+      if (eb >= 0) {
+        showBar(eb);
+        history.push({ tb: shownBar, r: E.render(eb), lanes: E.lanes, preset: presetIdx }); if (history.length > 32) history.shift();
+        drawHistory();
+      }
+    }
+    const frac = (ctx.currentTime - cur[1]) / (4 * 60 / E.bpm);
+    const ph = $('playhead'), tr = laneEls[0] && laneEls[0].row.querySelector('.track');
+    if (tr && frac >= 0 && frac <= 1) {
+      const gr = $('grid').getBoundingClientRect(), r = tr.getBoundingClientRect();
+      ph.style.display = 'block'; ph.style.left = (r.left - gr.left + frac * r.width) + 'px';
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------------- presets & controls ----------------
+function fillPresetSelect() {
+  const sel = $('preset'), banks = {};
+  PRESETS.forEach((p, i) => { (banks[p.bank] = banks[p.bank] || []).push([p, i]); });
+  sel.innerHTML = Object.entries(banks).map(([b, ps]) => `<optgroup label="${b}">${ps.map(([p, i]) => `<option value="${i}">${p.name}</option>`).join('')}</optgroup>`).join('');
+}
+function loadPreset(i, now) {
+  presetIdx = (i + PRESETS.length) % PRESETS.length;
+  const p = PRESETS[presetIdx]; E.load(p);
+  $('preset').value = presetIdx; $('bpm').value = p.bpm; $('swing').value = p.swing; swingLabel();
+  $('family').textContent = `${p.bank} · ${p.family} · mutates every ${p.every} bar${p.every > 1 ? 's' : ''} at ${Math.round(p.mut * 100)}%`; $('family').title = $('family').textContent;
+  releaseHoldSilently(); buildGrid(); save();
+  document.querySelectorAll('.lbtn .on').forEach(b => b.classList.remove('on'));
+}
+function releaseHoldSilently() { holdSel = null; $('release').disabled = true; $('commit').disabled = true; }
+function choosePreset(i) { if (playing) { pendingPreset = (i + PRESETS.length) % PRESETS.length; $('preset').value = pendingPreset; $('family').textContent = 'switching at the next bar…'; } else loadPreset(i); }
+function swingLabel() {
+  E.swing = +$('swing').value; const cap = E.swingCap(), eff = Math.round(E.swingEff());
+  $('swingV').textContent = eff + '%' + (E.swing > cap ? ' cap ' + cap : ''); $('swingV').title = E.swing > cap ? 'Capped at ' + cap + '% for this tempo (rulebook)' : '';
+}
+$('preset').onchange = e => choosePreset(+e.target.value);
+$('prev').onclick = () => choosePreset((pendingPreset ?? presetIdx) - 1);
+$('next').onclick = () => choosePreset((pendingPreset ?? presetIdx) + 1);
+$('play').onclick = () => playing ? stop() : start();
+$('bpm').onchange = e => { E.bpm = clamp(+e.target.value || 124, 60, 180); e.target.value = E.bpm; swingLabel(); invalidate(false); };
+$('swing').oninput = () => { swingLabel(); invalidate(false); };
+$('seed').onchange = e => { E.seed = (+e.target.value) | 0; E.S = []; invalidate(false); save(); };
+$('seedLock').onclick = e => { seedLocked = !seedLocked; e.target.classList.toggle('on', seedLocked); };
+$('shuffle').onclick = () => { E.salt++; invalidate(false); };
+$('remix').onclick = () => { E.forced.push({ bar: changedFrom(), salt: (Math.random() * 1e6) | 0 }); invalidate(true); };
+$('random').onclick = () => { if (!seedLocked) { E.seed = (Math.random() * 1e6) | 0; $('seed').value = E.seed; } else E.salt++; E.S = []; invalidate(false); save(); };
+$('fill').onclick = () => { E.fillBar = changedFrom(); invalidate(false); };
+let tempSaved = null;
+const tempOn = () => { if (tempSaved) return; tempSaved = { salt: E.salt, mem: E.macros.memory, mut: E.macros.mutation }; E.salt += 7777; E.macros.memory = -1; E.macros.mutation = 1; $('temp').classList.add('on'); invalidate(true); };
+const tempOff = () => { if (!tempSaved) return; E.salt = tempSaved.salt; E.macros.memory = tempSaved.mem; E.macros.mutation = tempSaved.mut; tempSaved = null; $('temp').classList.remove('on'); invalidate(true); };
+$('temp').addEventListener('pointerdown', tempOn); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => $('temp').addEventListener(t, tempOff));
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea')) return;
+  if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
+  if (e.key === 'ArrowLeft') choosePreset((pendingPreset ?? presetIdx) - 1);
+  if (e.key === 'ArrowRight') choosePreset((pendingPreset ?? presetIdx) + 1);
+});
+const MACRO_ROWS = [['density', 'complexity', 'mutation', 'memory', 'variety'], ['dynamics', 'feel', 'ornament', 'texture']];
+function buildMacros() {
+  const M = Object.fromEntries(MACROS.map(m => [m[0], m]));
+  const cell = k => { const [, n, d, lo, hi] = M[k]; return `<div class="mac" title="${d} Drag to change, shift-drag for fine, double-click to reset."><div class="hd"><label class="lab" for="m_${k}">${n.toUpperCase()}</label><span class="v" id="v_${k}"></span></div><input id="m_${k}" type="range" min="${lo * 100}" max="${hi * 100}" value="${Math.round(E.macros[k] * 100)}" data-def="${Math.round(DEFAULT_MACROS[k] * 100)}">${k === 'memory' ? '<div class="hd sub"><span class="legend">fresh · lock · shuf</span><select id="memLen" aria-label="Memory loop length">' + [1, 2, 3, 4, 5, 7, 8].map(x => `<option value="${x}" ${x === E.macros.memLen ? 'selected' : ''}>[loop ${x} ▾]</option>`).join('') + '</select></div>' : ''}</div>`; };
+  $('macros').innerHTML = MACRO_ROWS.map(row => `<div class="mrow" style="--n:${row.length}">${row.map(cell).join('')}</div>`).join('');
+  for (const [k] of MACROS) {
+    const el = $('m_' + k), show = () => {
+      let v = +el.value / 100; if (k === 'memory' && Math.abs(v) < 0.08) v = 0; E.macros[k] = v;
+      $('v_' + k).textContent = k === 'memory' ? (v === 0 ? 'LOCKED' : v < 0 ? Math.round((1 + v) * 100) + '%' : 'SHUF ' + Math.round(v * 100)) : Math.round(v * 100) + '%';
+      fillBar(el, k === 'memory');
+    };
+    el.oninput = () => { show(); invalidate(['mutation', 'memory'].includes(k)); save(); };
+    encoder(el); show();
+  }
+  $('memLen').onchange = e => { E.macros.memLen = +e.target.value; invalidate(true); save(); };
+}
+
+// Encoders: drag from anywhere (right or up = more, shift = fine), no jump to the click point; double-click resets.
+function encoder(el) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); el.focus({ preventScroll: true });
+    const x0 = e.clientX, y0 = e.clientY, v0 = +el.value, lo = +el.min, hi = +el.max, touch = e.pointerType !== 'mouse';
+    try { el.setPointerCapture(e.pointerId); } catch (x) {}
+    el.classList.add('drag');
+    const move = m => {
+      const d = touch ? m.clientX - x0 : (m.clientX - x0) - (m.clientY - y0);
+      const v = clamp(v0 + d * (hi - lo) / (touch ? 260 : 220) * (m.shiftKey ? 0.2 : 1), lo, hi);
+      if (+el.value !== v) { el.value = v; el.dispatchEvent(new Event('input')); }
+    };
+    const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+  el.addEventListener('dblclick', () => { el.value = el.dataset.def; el.dispatchEvent(new Event('input')); });
+}
+function fillBar(el, bipolar) {
+  const f = (+el.value - +el.min) / (+el.max - +el.min) * 100;
+  if (bipolar) { el.style.setProperty('--a', Math.min(50, f) + '%'); el.style.setProperty('--b', Math.max(50, f) + '%'); }
+  else { el.style.setProperty('--a', '0%'); el.style.setProperty('--b', f + '%'); }
+}
+
+// ---------------- kit panel ----------------
+function audition(sl, role) {
+  if (!ctx || !sl) return; ctx.resume();
+  const s = ctx.createBufferSource(); s.buffer = sl.buf; const g = ctx.createGain(); g.gain.value = 0.9; s.connect(g); g.connect(master);
+  const r = role ? baseRate(sl, role) : 1, P = role ? pitchP[role] : PITCH_DEF, t = ctx.currentTime + 0.01;
+  if (P.bend) { s.playbackRate.setValueAtTime(r * Math.pow(2, P.bend / 12), t); s.playbackRate.exponentialRampToValueAtTime(r, t + BEND_SEC); } else s.playbackRate.value = r;
+  s.start(t);
+}
+const PITCH_UI = [['tune', 'TUNE', -24, 24, 0.1, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' st'], ['bend', 'BEND', -24, 24, 1, v => (v > 0 ? '+' : '') + v + ' st'], ['drift', 'DRIFT', 0, 12, 0.1, v => '±' + v.toFixed(1)]];
+function renderPools() {
+  if (!ctx) return;
+  $('pools').innerHTML = ROLES.map(r => { const pl = pool(r), P = pitchP[r]; return `<div class="pool" style="--c:${COLORS[r]}"><span class="mk"></span><span class="nm">${r}</span><div class="chips">${pl.map((s, k) => `<button data-r="${r}" data-k="${k}" ${k === 0 ? 'aria-current="true"' : ''} title="${k === 0 ? 'Main sample · ' : 'Alternative, plays tilted ' + (tilt(k) > 0 ? '+' : '') + tilt(k) + '° · '}${s.name}${s.info ? ' · ' + s.info : ''}"><i class="tri" style="--r:${tilt(k)}deg"></i>${s.id}</button>`).join('')}</div>
+    <div class="pitch">${PITCH_UI.map(([k, n, lo, hi, st]) => `<div class="pe" title="${{ tune: 'Tune every slice of this role, in semitones', bend: 'Start each hit this many semitones away and glide home over 70 ms (a pitch drop or rise)', drift: 'Random pitch per hit, up to this many semitones (repeatable with the seed). Bells are held to ±0.35 so they never form a melody' }[k]}. Drag, shift-drag for fine, double-click to reset."><div class="hd"><span class="lab">${n}</span><span class="pv" id="pv_${k}_${ROLES.indexOf(r)}"></span></div><input type="range" data-role="${r}" data-p="${k}" min="${lo}" max="${hi}" step="${st}" value="${P[k]}" data-def="0" aria-label="${r} ${n.toLowerCase()}"></div>`).join('')}<button class="snap ${P.snap ? 'on' : ''}" data-snap="${r}" title="Snap pitched slices to the nearest semitone (uses the pitch the analyser measured)">[Snap]</button></div></div>`; }).join('') + '<p id="poolnote">upright triangle = main sample, tilted = alternative · click = hear · right-click or hold = make it the main sample · drag TUNE / BEND / DRIFT, double-click to reset</p>';
+  $('pools').querySelectorAll('input[type=range]').forEach(el => {
+    const r = el.dataset.role, k = el.dataset.p, fmt = PITCH_UI.find(x => x[0] === k)[5], out = $('pv_' + k + '_' + ROLES.indexOf(r));
+    const show = () => { pitchP[r][k] = +el.value; out.textContent = fmt(+el.value); fillBar(el, k !== 'drift'); };
+    el.oninput = () => { show(); save(); };
+    el.onchange = () => audition(pool(r)[0], r);
+    encoder(el); show();
+  });
+}
+$('pools').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (!b) return; const r = b.dataset.snap; pitchP[r].snap = !pitchP[r].snap; b.classList.toggle('on', pitchP[r].snap); save(); audition(pool(r)[0], r); });
+$('pools').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.k != null && !b.dataset.held) audition(pool(b.dataset.r)[+b.dataset.k], b.dataset.r); if (b) delete b.dataset.held; });
+// right-click (or long-press) a number: make that slice the main sample for its role
+function makePrimary(role, k) {
+  const pl = pool(role); if (!pl || k <= 0 || k >= pl.length) return;
+  const sl = pl.splice(k, 1)[0]; pl.unshift(sl);
+  renderPools(); updateSliceNames(); audition(sl, role);
+  E.lanes.forEach((l, i) => { if (l.role === role && laneEls[i]) { const row = laneEls[i].row; row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } });
+  const note = $('poolnote'); if (note) note.textContent = `${role}: slice ${sl.id} is now the main sample. It plays from the next hit.`;
+}
+$('pools').addEventListener('contextmenu', e => { const b = e.target.closest('button[data-k]'); if (!b) return; e.preventDefault(); makePrimary(b.dataset.r, +b.dataset.k); });
+let pressT = null;
+$('pools').addEventListener('pointerdown', e => { const b = e.target.closest('button[data-k]'); if (!b || e.pointerType === 'mouse') return; pressT = setTimeout(() => { b.dataset.held = '1'; makePrimary(b.dataset.r, +b.dataset.k); }, 500); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('pools').addEventListener(t, () => clearTimeout(pressT)));
+$('useSynth').onclick = () => { kit.use = 'synth'; $('useSynth').classList.add('on'); $('useRec').classList.remove('on'); renderPools(); updateSliceNames(); };
+$('useRec').onclick = () => { if (!kit.rec) return; kit.use = 'rec'; $('useRec').classList.add('on'); $('useSynth').classList.remove('on'); renderPools(); updateSliceNames(); };
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) analyseFile(f); });
+$('file').onchange = e => { const f = e.target.files[0]; if (f) analyseFile(f); };
+function prog(p, text) { $('prog').style.display = 'block'; $('prog').firstChild.style.width = Math.round(p * 100) + '%'; if (text) $('kitsum').textContent = text; }
+
+async function analyseFile(file) {
+  ensureAudio();
+  const sr = file.size > 150e6 ? 22050 : 44100;
+  prog(0.02, `Decoding ${file.name} (${(file.size / 1e6).toFixed(1)} MB)…`);
+  let mono, dur;
+  try {
+    const ab = await file.arrayBuffer();
+    const oc = new OfflineAudioContext(1, 2, sr);
+    const buf = await oc.decodeAudioData(ab);
+    dur = buf.duration; mono = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / buf.numberOfChannels; }
+  } catch (err) { prog(0, `Couldn't decode ${file.name}. Try WAV, MP3, FLAC or OGG.`); return; }
+  prog(0.1, `Analysing ${fmtTime(dur)} of audio…`);
+  const w = new Worker(URL.createObjectURL(new Blob(['(' + analyserWorker.toString() + ')()'], { type: 'text/javascript' })));
+  const t0 = performance.now();
+  w.onmessage = m => {
+    const d = m.data;
+    if (d.type === 'progress') prog(0.1 + 0.85 * d.p, `Analysing ${fmtTime(dur)} of audio… ${Math.round(d.p * 100)}%`);
+    if (d.type === 'error') { prog(0, 'Analysis failed: ' + d.msg); w.terminate(); }
+    if (d.type === 'done') {
+      w.terminate(); const rec = {};
+      for (const r of ROLES) rec[r] = (d.pools[r] || []).map((s, k) => {
+        const b = ctx.createBuffer(1, s.x.length, sr); b.copyToChannel(s.x, 0); normalize(b, ROLE_DB[r]);
+        return { id: k + 1, buf: b, name: `${fmtTime(s.at)} · ${Math.round(s.dur * 1000)} ms${s.closest ? ' (closest)' : ''}`, info: s.why + (s.f0 ? ' · ' + noteName(s.f0) : ''), f0: s.f0, delay: s.delay };
+      });
+      kit.rec = rec; kit.lastEvents = d.evs; kit.use = 'rec'; $('useRec').disabled = false; $('useRec').classList.add('on'); $('useSynth').classList.remove('on');
+      const c = d.counts, secs = ((performance.now() - t0) / 1000).toFixed(1);
+      $('kitsum').textContent = `${file.name} · ${fmtTime(dur)} · ${d.total.toLocaleString()} sounds found in ${secs} s · ` + Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ') + '. Tone sounds are left out. Roles marked "closest" had no true match.';
+      $('prog').style.display = 'none'; renderPools(); updateSliceNames();
+    }
+  };
+  w.postMessage({ x: mono, sr }, [mono.buffer]);
+}
+const fmtTime = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ---------------- analyser (runs in a worker) ----------------
+function analyserWorker() {
+  const ROLES = ['Kick', 'Snare', 'Hat', 'Rim', 'Tom/Bell', 'Shaker', 'Texture'];
+  const MAXLEN = { Kick: 0.8, Snare: 0.5, Hat: 0.3, Rim: 0.15, 'Tom/Bell': 1.2, Shaker: 0.5, Texture: 4 };
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
+    }
+  }
+  const sm = (x, a, b) => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); // rising ramp
+  self.onmessage = e => {
+    try {
+      const { x, sr } = e.data, N = sr < 30000 ? 512 : 1024, H = N / 4, F = Math.max(0, Math.floor((x.length - N) / H));
+      const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+      const lev = new Float32Array(F), flux = new Float32Array(F), cent = new Float32Array(F), flat = new Float32Array(F), bands = new Float32Array(F * 4), en = new Float32Array(F);
+      const re = new Float32Array(N), im = new Float32Array(N), prev = new Float32Array(N / 2);
+      const bin = f => Math.round(f * N / sr), b250 = bin(250), b2k = bin(2000), b6k = bin(6000), b150 = Math.max(1, bin(150)), b12k = Math.min(N / 2 - 1, bin(12000));
+      for (let f = 0; f < F; f++) {
+        const o = f * H; let rms = 0;
+        for (let i = 0; i < N; i++) { const v = x[o + i]; rms += v * v; re[i] = v * win[i]; im[i] = 0; }
+        lev[f] = 10 * Math.log10(rms / N + 1e-12);
+        fft(re, im);
+        let fl = 0, tot = 1e-12, cw = 0, lg = 0, ar = 0, cnt = 0, B = [0, 0, 0, 0];
+        for (let k = 1; k < N / 2; k++) {
+          const p = re[k] * re[k] + im[k] * im[k], m = Math.log(1 + 10 * Math.sqrt(p));
+          fl += Math.max(0, m - prev[k]); prev[k] = m; tot += p; cw += p * k;
+          B[k < b250 ? 0 : k < b2k ? 1 : k < b6k ? 2 : 3] += p;
+          if (k >= b150 && k <= b12k) { lg += Math.log(p + 1e-12); ar += p; cnt++; }
+        }
+        flux[f] = fl; en[f] = tot; cent[f] = (cw / tot) * sr / N; flat[f] = Math.exp(lg / cnt) / (ar / cnt + 1e-12) / 0.56;
+        for (let q = 0; q < 4; q++) bands[f * 4 + q] = B[q] / tot;
+        if (f % 4000 === 0) postMessage({ type: 'progress', p: 0.7 * f / F });
+      }
+      // noise floor: falls fast, rises slowly (~3 s)
+      const floor = new Float32Array(F); let fl0 = lev[0] || -90;
+      const rise = H / sr / 3;
+      for (let f = 0; f < F; f++) { fl0 = lev[f] < fl0 ? fl0 + (lev[f] - fl0) * 0.3 : fl0 + (lev[f] - fl0) * rise; floor[f] = fl0; }
+      // onsets from spectral flux against an adaptive threshold, plus soft level onsets
+      let maxFlux = 0; for (const v of flux) maxFlux = Math.max(maxFlux, v);
+      const onsets = [], gapF = Math.ceil(0.04 * sr / H), wF = 16;
+      let acc = 0; const pre = new Float32Array(F + 1); for (let f = 0; f < F; f++) { acc += flux[f]; pre[f + 1] = acc; }
+      let last = -1e9;
+      for (let f = 1; f < F - 1; f++) {
+        const a = Math.max(0, f - wF), b = Math.min(F, f + wF), mean = (pre[b] - pre[a]) / (b - a);
+        const jump = Math.max(lev[f + 1] || -200, lev[f]) - lev[Math.max(0, f - 3)]; // real hits rise; decaying tails don't
+        if (flux[f] > 1.5 * mean + 0.02 * maxFlux && flux[f] >= flux[f - 1] && flux[f] >= flux[f + 1] && lev[f + 1] > floor[f] + 9 && f - last >= gapF && jump > 4) { onsets.push(f); last = f; }
+        else if (lev[f] > floor[f] + 14 && lev[f - 1] <= floor[f] + 14 && f - last > gapF * 3) { onsets.push(-f); last = f; } // soft onset (swell)
+      }
+      postMessage({ type: 'progress', p: 0.75 });
+      const ev = [], maxF = Math.floor(4 * sr / H);
+      for (let n = 0; n < onsets.length; n++) {
+        const soft = onsets[n] < 0, o = Math.abs(onsets[n]), nx = n + 1 < onsets.length ? Math.abs(onsets[n + 1]) : F;
+        if ((o + 2) * H + N > x.length - 0.05 * sr) continue;
+        let pk = -200, pf = o; for (let f = o; f < Math.min(F, o + 10); f++) if (lev[f] > pk) { pk = lev[f]; pf = f; }
+        let e2 = pf + 1; while (e2 < nx && e2 - o < maxF && lev[e2] > Math.max(floor[o] + 4, pk - 35)) e2++;
+        // precise onset and perceived delay from the sample envelope
+        const s0 = Math.max(0, o * H - H), s1 = Math.min(x.length, o * H + N + H * 2);
+        let peakA = 0, peakI = s0; for (let i = s0; i < s1; i++) { const v = Math.abs(x[i]); if (v > peakA) { peakA = v; peakI = i; } }
+        let on = s0; while (on < peakI && Math.abs(x[on]) < peakA * 0.1) on++;
+        let half = on; while (half < peakI && Math.abs(x[half]) < peakA * 0.5) half++;
+        const dur = (e2 - o) * H / sr, att = (peakI - on) / sr, snr = pk - floor[o];
+        let preL = 0, pc = 0; for (let f = Math.max(0, o - 12); f < o - 1; f++) { preL += lev[f]; pc++; } preL = pc ? preL / pc : floor[o];
+        // spectral features over the body (energy weighted)
+        const bodyEnd = Math.min(e2, o + Math.max(2, Math.ceil(0.15 * sr / H)));
+        let W = 1e-12, C = 0, FL = 0, BB = [0, 0, 0, 0];
+        for (let f = o; f < bodyEnd; f++) { const w = en[f]; W += w; C += cent[f] * w; FL += flat[f] * w; for (let q = 0; q < 4; q++) BB[q] += bands[f * 4 + q] * w; }
+        C /= W; FL = Math.min(1.2, FL / W); for (let q = 0; q < 4; q++) BB[q] /= W;
+        // pitchedness: normalised autocorrelation peak between 150 Hz and 2 kHz
+        let pitch = 0, f0 = 0;
+        const ps = peakI + Math.floor(0.005 * sr), pl = Math.min(2048, Math.floor(dur * sr) - Math.floor(0.005 * sr));
+        if (pl >= 512 && FL < 0.6 && ps + pl + sr / 150 < x.length) {
+          let e0 = 0; for (let i = 0; i < pl; i++) e0 += x[ps + i] * x[ps + i];
+          const lo = Math.floor(sr / 2000), hi = Math.floor(sr / 150);
+          // only peaks after the ACF first dips count, so a slow low thud doesn't look pitched
+          const acf = L => { let s = 0, e1 = 0; for (let i = 0; i < pl; i++) { s += x[ps + i] * x[ps + i + L]; e1 += x[ps + i + L] * x[ps + i + L]; } return s / Math.sqrt(e0 * e1 + 1e-12); };
+          let dipped = false, pr = 1, rising = false, prevL = 1, bestL = 0;
+          for (let L = 1; L <= hi; L += (L > 60 ? 2 : 1)) {
+            const r = acf(L);
+            if (!dipped) { if (r < 0.2) dipped = true; pr = r; prevL = L; continue; }
+            if (L >= lo && rising && r < pr && pr > pitch) { pitch = pr; bestL = prevL; }
+            rising = r > pr; pr = r; prevL = L;
+          }
+          // pitch to tune by: the strongest partial between 100 Hz and 2 kHz (zero-padded FFT, parabolic peak)
+          if (bestL) {
+            const NF = 8192, fr = new Float32Array(NF), fi = new Float32Array(NF), n = Math.min(pl * 2, NF, x.length - ps);
+            for (let i = 0; i < n; i++) fr[i] = x[ps + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n));
+            fft(fr, fi);
+            const k0 = Math.ceil(100 * NF / sr), k1 = Math.floor(2000 * NF / sr); let bk = k0, bm = 0;
+            const mag = k => Math.hypot(fr[k], fi[k]);
+            for (let k = k0; k <= k1; k++) { const m = mag(k); if (m > bm) { bm = m; bk = k; } }
+            const a = Math.log(mag(bk - 1) + 1e-12), b0 = Math.log(bm + 1e-12), c = Math.log(mag(bk + 1) + 1e-12), den = a - 2 * b0 + c;
+            f0 = (bk + (den ? 0.5 * (a - c) / den : 0)) * sr / NF;
+          }
+        }
+        ev.push({ soft, on, dur, att, snr, pk, iso: Math.max(0, Math.min(1, (pk - preL) / 18)), C, FL, BB, pitch, f0, delay: Math.min(0.03, (half - on) / sr) });
+        if (n % 300 === 0) postMessage({ type: 'progress', p: 0.75 + 0.2 * n / onsets.length });
+      }
+      // fuzzy classification on length, amplitude envelope and spectrum
+      const types = [...ROLES.slice(0, 6), 'Tone', 'Texture'];
+      for (const v of ev) {
+        const [lo, mid, hm, hi] = v.BB, sharp = 1 - sm(v.att, 0.012, 0.05), noisy = sm(v.FL, 0.15, 0.45);
+        const sc = {
+          Kick: sm(lo, 0.35, 0.7) * sharp * (v.soft ? 0.2 : 1) * (1 - sm(v.dur, 0.9, 1.6)) * (1 - 0.4 * sm(v.pitch, 0.6, 0.9)),
+          Snare: sm(mid + hm + hi, 0.4, 0.7) * sm(v.FL, 0.08, 0.3) * sharp * sm(v.dur, 0.05, 0.1) * (1 - sm(v.dur, 0.5, 0.9)) * (1 - sm(lo, 0.35, 0.6)) * sm(lo + mid, 0.04, 0.12),
+          Hat: sm(hi + 0.5 * hm, 0.4, 0.7) * (1 - sm(v.dur, 0.15, 0.35)) * noisy * (1 - sm(lo + mid, 0.1, 0.25)),
+          Rim: (1 - sm(v.dur, 0.06, 0.11)) * sharp * (1 - sm(lo, 0.3, 0.6)),
+          'Tom/Bell': sm(v.pitch, 0.35, 0.6) * sharp * sm(v.dur, 0.09, 0.16) * (1 - sm(v.dur, 1.2, 2)) * (1 - sm(lo, 0.5, 0.75)),
+          Shaker: noisy * sm(v.dur, 0.04, 0.08) * (1 - sm(v.dur, 0.45, 0.8)) * sm(v.att, 0.004, 0.02) * sm(hm + hi, 0.3, 0.55),
+          Tone: sm(v.pitch, 0.65, 0.85) * sm(v.dur, 0.35, 0.6),
+          Texture: sm(v.dur, 0.7, 1.5) * (1 - sm(v.pitch, 0.6, 0.85)),
+        };
+        let best = 'Texture', bs = -1, second = 0;
+        for (const t of types) { if (sc[t] > bs) { second = bs; bs = sc[t]; best = t; } else if (sc[t] > second) second = sc[t]; }
+        v.sc = sc; v.type = best; v.conf = bs - Math.max(0, second);
+        v.q = Math.max(0, Math.min(1, (v.snr - 12) / 24)) * 0.6 + v.iso * 0.4;
+        if (lo > 0.85 && v.att > 0.03) v.q *= 0.3; // rumble-only events (wind, handling)
+        v.why = `${best}: ${Math.round(v.dur * 1000)} ms, low ${Math.round(lo * 100)}%, high ${Math.round(hi * 100)}%, noisiness ${v.FL.toFixed(2)}, pitch ${v.pitch.toFixed(2)}`;
+      }
+      const counts = {}; for (const t of types) counts[t] = 0; for (const v of ev) counts[v.type]++;
+      // pools: best matches per role, with a diversity penalty (MMR)
+      const feat = v => [Math.log(v.C + 50) / 9, Math.log(v.dur + 0.01) / 4, v.FL];
+      const dist = (a, b) => { const fa = feat(a), fb = feat(b); return Math.hypot(fa[0] - fb[0], fa[1] - fb[1], fa[2] - fb[2]); };
+      const pools = {}, transfer = [];
+      for (const r of ROLES) {
+        let cands = ev.filter(v => v.type === r && v.q >= 0.35 && v.snr >= 12), closest = false;
+        if (!cands.length) { cands = ev.filter(v => v.type !== 'Tone' && v.q >= 0.2).sort((a, b) => b.sc[r] - a.sc[r]).slice(0, 24); closest = true; }
+        const val = v => v.sc[r] * 0.6 + v.q * 0.4, picked = [];
+        cands.sort((a, b) => val(b) - val(a)); cands = cands.slice(0, 200);
+        while (picked.length < (closest ? 4 : 8) && cands.length) {
+          let bi = 0, bv = -1e9;
+          cands.forEach((c, i) => { const md = picked.length ? Math.min(...picked.map(p => dist(p, c))) : 1; const s = 0.7 * val(c) + 0.3 * Math.min(1, md * 2); if (s > bv) { bv = s; bi = i; } });
+          picked.push(cands.splice(bi, 1)[0]);
+        }
+        pools[r] = picked.map(v => {
+          const st = Math.max(0, v.on - Math.floor(0.002 * sr)), len = Math.min(Math.floor((Math.min(v.dur + 0.03, MAXLEN[r])) * sr), x.length - st);
+          const s = x.slice(st, st + len), fade = Math.min(len, Math.floor(0.015 * sr));
+          for (let i = 0; i < fade; i++) s[len - 1 - i] *= i / fade;
+          transfer.push(s.buffer);
+          return { x: s, at: v.on / sr, dur: len / sr, delay: v.delay, why: v.why, closest, f0: v.pitch >= 0.35 ? v.f0 : 0 };
+        });
+      }
+      postMessage({ type: 'done', pools, counts, total: ev.length, evs: ev.map(v => [+(v.on / sr).toFixed(3), v.type]) }, transfer);
+    } catch (err) { postMessage({ type: 'error', msg: String(err && err.message || err) }); }
+  };
+}
+
+// ---------------- boot ----------------
+restore();
+fillPresetSelect(); buildMacros();
+$('seed').value = E.seed;
+loadPreset(presetIdx);
+new ResizeObserver(drawHistory).observe($('hist'));
+window.__app = { E, PRESETS, start, stop, loadPreset, analyseFile, get kit() { return kit; }, get ctx() { return ctx; } };
+}
+</script>
+</body>
+</html>
