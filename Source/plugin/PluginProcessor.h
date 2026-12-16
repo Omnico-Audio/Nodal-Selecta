@@ -1,0 +1,103 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include "Player.h"
+#include "juce/ChopperSession.h"
+#include <functional>
+#include <mutex>
+
+/** Nodal Selecta: the stochastic minimal drum sequencer as a plugin.
+    The Player runs on the audio thread. The editor never touches it directly: it sends commands, which run
+    at the start of the next block, and reads scheduled bars from a small snapshot ring. */
+class NodalProcessor : public juce::AudioProcessor, private juce::Timer
+{
+public:
+    NodalProcessor();
+    ~NodalProcessor() override;
+
+    // ---- AudioProcessor ----
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 3.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    // ---- shared with the editor ----
+    juce::AudioProcessorValueTreeState apvts;
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    static juce::String roleKey (int role);                       // "kick", "snare", ...
+    const std::vector<nodal::Preset>& presets() const { return presetList; }
+
+    /** Runs `fn` on the audio thread at the start of the next block (or right away if audio isn't running). */
+    void post (std::function<void (nodal::Player&)> fn);
+
+    struct Snapshot
+    {
+        std::vector<nodal::PlayedBar> bars;       // recent scheduled bars, oldest first
+        double ppq = 0; bool playing = false; double bpm = 124;
+        int preset = 0, pending = -1; bool frozen = false, waiting = false;
+        int64_t origin = 0; int every = 4;
+        std::array<std::vector<int>, nodal::numRoles> poolIds;     // slice ids in rank order (main first)
+        std::array<std::vector<std::string>, nodal::numRoles> poolNames;
+        std::array<double, nodal::numRoles> mainSeconds {}, mainRate {}, mainFitDb {};
+        bool recReady = false, useRec = false;
+        std::vector<bool> mutes, solos, locks;
+    };
+    Snapshot snapshot();
+
+    // ---- recordings ----
+    void loadRecording (const juce::File& file);                  // analyses on a background thread
+    juce::String recordingStatus() const { const std::lock_guard<std::mutex> l (statusLock); return recStatus; }
+    float recordingProgress() const { return recProgress.load(); }
+
+private:
+    std::vector<nodal::Preset> presetList;
+    nodal::Player player;
+    double sampleRate = 44100;
+    bool prepared = false;
+
+    std::mutex cmdLock;
+    std::vector<std::function<void (nodal::Player&)>> commands;
+    juce::SpinLock snapLock;
+    std::deque<nodal::PlayedBar> recent;
+    Snapshot audioSnap;                                            // written by the audio thread under snapLock
+
+    // last values applied to the player, so changes are noticed once per block
+    nodal::Macros applied; int appliedSeed = -1, appliedPreset = -1; bool appliedFreeze = false; int appliedFreezeLen = 4;
+    double appliedSpan = -1; bool appliedFit = true, appliedRec = false;
+    double internalPpq = 0; bool internalWasPlaying = false, wasPlayingFlag = false, poolsDirty = true;
+    std::atomic<bool> freezeRefused { false };                     // Freeze pressed with nothing played yet
+    std::array<double, nodal::numRoles> synthStretch { 1, 1, 1, 1, 1, 1, 1 };
+    std::vector<float> scratch;
+    std::atomic<int> presetLoadedFlag { -1 };                      // audio thread -> timer: reset the start macros
+
+    // recording analysis
+    juce::AudioFormatManager formats;
+    std::unique_ptr<juce::Thread> analysisThread;
+    std::shared_ptr<chopper::ChopperSession> session;
+    juce::File recFile;
+    mutable std::mutex statusLock;
+    juce::String recStatus;
+    std::atomic<float> recProgress { 0.f };
+    std::array<std::vector<int>, nodal::numRoles> savedSynthOrder, savedRecOrder;
+
+    void timerCallback() override;
+    void applyParams();
+    void buildRecordingPools (chopper::ChopperSession& s, const juce::File& file);
+    void setStatus (const juce::String& s) { const std::lock_guard<std::mutex> l (statusLock); recStatus = s; }
+    static void reorder (nodal::Pool& p, const std::vector<int>& ids);
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NodalProcessor)
+};

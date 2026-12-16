@@ -1,0 +1,395 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "BinaryData.h"
+
+using namespace nodal;
+using APVTS = juce::AudioProcessorValueTreeState;
+
+namespace
+{
+const char* kRoleKeys[] = { "kick", "snare", "hat", "rim", "bell", "shaker", "texture" };
+const int kMemLens[] = { 1, 2, 3, 4, 5, 7, 8 };
+const int kFreezeLens[] = { 1, 4, 16 };
+const chopper::SoundType kTemplate[] = { chopper::SoundType::LowHit, chopper::SoundType::MidHit, chopper::SoundType::HighHit, chopper::SoundType::Click,
+                                         chopper::SoundType::TonalHit, chopper::SoundType::Shaker, chopper::SoundType::Texture };
+float val (const APVTS& s, const char* id) { return s.getRawParameterValue (id)->load(); }
+float val (const APVTS& s, const juce::String& id) { return s.getRawParameterValue (id)->load(); }
+}
+
+juce::String NodalProcessor::roleKey (int r) { return kRoleKeys[r]; }
+
+APVTS::ParameterLayout NodalProcessor::createLayout()
+{
+    using namespace juce;
+    APVTS::ParameterLayout L;
+    auto f = [&] (const char* id, const char* name, float lo, float hi, float def, float step = 0.f) { L.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, NormalisableRange<float> (lo, hi, step), def)); };
+    auto b = [&] (const String& id, const String& name, bool def) { L.add (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, name, def)); };
+    const Macros M;
+    f ("density", "Density", 0, 1, (float) M.density);
+    f ("complexity", "Complexity", 0, 1, (float) M.complexity);
+    f ("mutation", "Mutation", 0, 1, (float) M.mutation);
+    f ("memory", "Memory", -1, 1, (float) M.memory);
+    f ("variety", "Variety", 0, 1, (float) M.variety);
+    f ("dynamics", "Dynamics", 0, 1, (float) M.dynamics);
+    f ("feel", "Feel", 0, 1, (float) M.feel);
+    f ("ornament", "Ornament", 0, 1, (float) M.ornament);
+    f ("texture", "Texture", 0, 1, (float) M.texture);
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "memLen", 1 }, "Memory loop", StringArray { "1 bar", "2 bars", "3 bars", "4 bars", "5 bars", "7 bars", "8 bars" }, 3));
+    L.add (std::make_unique<AudioParameterInt> (ParameterID { "preset", 1 }, "Preset", 0, 51, 0));
+    L.add (std::make_unique<AudioParameterInt> (ParameterID { "seed", 1 }, "Seed", 0, 999999, 1234));
+    f ("tempo", "Tempo (when not following the host)", 60, 180, 124, 1);
+    f ("swing", "Swing", 50, 66, 54, 1);
+    b ("play", "Play (internal clock)", false);
+    b ("freeze", "Freeze", false);
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "freezeLen", 1 }, "Freeze length", StringArray { "1x", "4x", "16x" }, 1));
+    b ("fit", "Fit to role", true);
+    f ("span", "Level span", 0, 60, 24, 1);
+    b ("kitRec", "Kit from recording", false);
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const String k = kRoleKeys[r], n = roleName ((Role) r);
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "tune_" + k, 1 }, n + " tune", NormalisableRange<float> (-24, 24, 0.1f), 0.f));
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "bend_" + k, 1 }, n + " bend", NormalisableRange<float> (-24, 24, 1), 0.f));
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "drift_" + k, 1 }, n + " drift", NormalisableRange<float> (0, 12, 0.1f), 0.f));
+        NormalisableRange<float> rel (0, (float) relMaxSeconds ((Role) r) * 1000, 0.1f); rel.setSkewForCentre (250);
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "rel_" + k, 1 }, n + " release (0 = natural)", rel, 0.f));
+        b ("snap_" + k, n + " snap", false);
+    }
+    return L;
+}
+
+NodalProcessor::NodalProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "params", createLayout())
+{
+    formats.registerBasicFormats();
+    presetList = loadPresets (std::string (BinaryData::presets_json, (size_t) BinaryData::presets_jsonSize));
+    player.presets = presetList;
+    player.loadPresetNow (0);
+    player.onBarQueued = [this] (const PlayedBar& b)
+    {
+        const juce::SpinLock::ScopedLockType l (snapLock);
+        recent.push_back (b); while (recent.size() > 40) recent.pop_front();
+    };
+    startTimerHz (30);
+}
+NodalProcessor::~NodalProcessor()
+{
+    stopTimer();
+    if (analysisThread) analysisThread->stopThread (4000);
+}
+
+bool NodalProcessor::isBusesLayoutSupported (const BusesLayout& l) const
+{
+    const auto& o = l.getMainOutputChannelSet();
+    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+}
+
+void NodalProcessor::prepareToPlay (double sr, int block)
+{
+    sampleRate = sr;
+    player.prepare (sr, std::max (block, 512));
+    prepared = true;
+}
+
+void NodalProcessor::post (std::function<void (Player&)> fn)
+{
+    const std::lock_guard<std::mutex> l (cmdLock);
+    commands.push_back (std::move (fn));
+}
+
+void NodalProcessor::applyParams()
+{
+    auto& s = apvts;
+    Macros m;
+    m.density = val (s, "density"); m.complexity = val (s, "complexity"); m.mutation = val (s, "mutation"); m.memory = val (s, "memory");
+    if (std::abs (m.memory) < 0.08) m.memory = 0; // centre detent: locked
+    m.variety = val (s, "variety"); m.dynamics = val (s, "dynamics"); m.feel = val (s, "feel"); m.ornament = val (s, "ornament"); m.texture = val (s, "texture");
+    m.memLen = kMemLens[juce::jlimit (0, 6, (int) val (s, "memLen"))];
+    auto& E = player.engine;
+    const bool statesChange = m.mutation != applied.mutation || m.memory != applied.memory || m.memLen != applied.memLen;
+    if (m.density != applied.density || m.complexity != applied.complexity || m.variety != applied.variety || m.dynamics != applied.dynamics
+        || m.feel != applied.feel || m.ornament != applied.ornament || m.texture != applied.texture || statesChange)
+    { E.macros = m; applied = m; player.invalidateFuture (statesChange); }
+
+    const int seed = (int) val (s, "seed");
+    if (seed != appliedSeed) { appliedSeed = seed; E.seed = seed; E.truncateStates (0); player.invalidateFuture (false); }
+
+    const int preset = (int) val (s, "preset");
+    if (preset != appliedPreset)
+    {
+        appliedPreset = preset;
+        if (wasPlayingFlag) player.queuePreset (preset); else player.loadPresetNow (preset);
+        E.macros = applied;
+        presetLoadedFlag = preset;
+    }
+    if ((double) val (s, "swing") != E.swing && ! player.frozen()) { E.swing = val (s, "swing"); player.invalidateFuture (false); }
+
+    const int fl = kFreezeLens[juce::jlimit (0, 2, (int) val (s, "freezeLen"))];
+    if (fl != appliedFreezeLen) { appliedFreezeLen = fl; player.setFreezeLength (fl); }
+    const bool fz = val (s, "freeze") > 0.5f;
+    if (fz != appliedFreeze) { appliedFreeze = fz; player.setFreeze (fz); if (fz && ! player.frozen()) freezeRefused = true; }
+
+    const bool fit = val (s, "fit") > 0.5f; const double span = val (s, "span");
+    const bool rec = val (s, "kitRec") > 0.5f;
+    if (fit != appliedFit || span != appliedSpan || rec != appliedRec)
+    { player.fitOn = fit; player.span = span; player.useRec = rec; appliedFit = fit; appliedSpan = span; appliedRec = rec; player.spanChanged(); poolsDirty = true; }
+
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const juce::String k = kRoleKeys[r];
+        auto& S = player.sound[(size_t) r];
+        S.tune = val (s, "tune_" + k); S.bend = val (s, "bend_" + k); S.drift = val (s, "drift_" + k);
+        S.relMs = val (s, "rel_" + k); S.snap = val (s, "snap_" + k) > 0.5f;
+    }
+}
+
+void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals nd;
+    const int n = buffer.getNumSamples();
+    {
+        std::unique_lock<std::mutex> l (cmdLock, std::try_to_lock);
+        if (l.owns_lock() && ! commands.empty())
+        {
+            auto run = std::move (commands); commands.clear(); l.unlock();
+            for (auto& c : run) c (player);
+            poolsDirty = true;
+        }
+    }
+    applyParams();
+
+    Player::Transport t;
+    bool hostPlaying = false;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+        {
+            hostPlaying = pos->getIsPlaying();
+            if (hostPlaying) { t.playing = true; t.ppq = pos->getPpqPosition().orFallback (0.0); t.bpm = pos->getBpm().orFallback (124.0); }
+        }
+    if (! hostPlaying)
+    {   // internal clock (standalone, or auditioning with the host stopped)
+        const bool play = val (apvts, "play") > 0.5f;
+        t.bpm = val (apvts, "tempo");
+        if (play && ! internalWasPlaying) internalPpq = 0;
+        t.playing = play; t.ppq = internalPpq;
+        if (play) internalPpq += n * t.bpm / 60.0 / sampleRate;
+        internalWasPlaying = play;
+    }
+    wasPlayingFlag = t.playing;
+
+    auto* L = buffer.getWritePointer (0);
+    auto* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
+    if (R) player.process (t, L, R, n);
+    else { scratch.resize ((size_t) n); player.process (t, L, scratch.data(), n); }
+
+    const juce::SpinLock::ScopedTryLockType l (snapLock);
+    if (l.isLocked())
+    {
+        audioSnap.ppq = t.ppq; audioSnap.playing = t.playing; audioSnap.bpm = t.bpm;
+        audioSnap.preset = player.currentPreset(); audioSnap.pending = player.pendingPreset();
+        audioSnap.frozen = player.frozen(); audioSnap.waiting = player.queuedPresetWaiting();
+        audioSnap.origin = player.engineOrigin(); audioSnap.every = player.engine.preset().every;
+        if (poolsDirty)
+        {
+            poolsDirty = false;
+            for (int r = 0; r < numRoles; ++r)
+            {
+                auto& P = player.pool ((Role) r);
+                audioSnap.poolIds[(size_t) r].clear(); audioSnap.poolNames[(size_t) r].clear();
+                for (auto& sl : P) { audioSnap.poolIds[(size_t) r].push_back (sl->id); audioSnap.poolNames[(size_t) r].push_back (sl->name); }
+                if (! P.empty()) { audioSnap.mainSeconds[(size_t) r] = P[0]->nat; audioSnap.mainFitDb[(size_t) r] = P[0]->fitTargetDb; }
+            }
+            audioSnap.useRec = player.useRec; audioSnap.recReady = ! player.rec[0].empty();
+            audioSnap.mutes = player.mutes; audioSnap.solos = player.solos;
+            audioSnap.locks.assign (player.engine.lanes().size(), false);
+            for (auto& [i, lk] : player.engine.locks) if (i < (int) audioSnap.locks.size()) audioSnap.locks[(size_t) i] = true;
+        }
+    }
+}
+
+NodalProcessor::Snapshot NodalProcessor::snapshot()
+{
+    const juce::SpinLock::ScopedLockType l (snapLock);
+    Snapshot s = audioSnap;
+    s.bars.assign (recent.begin(), recent.end());
+    return s;
+}
+
+void NodalProcessor::timerCallback()
+{
+    // A preset was loaded on the audio thread: show its minimal start and its swing
+    const int p = presetLoadedFlag.exchange (-1);
+    if (p >= 0 && p < (int) presetList.size())
+    {
+        const Macros start;
+        auto set = [this] (const char* id, float v) { if (auto* prm = apvts.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
+        set ("density", (float) start.density); set ("complexity", (float) start.complexity); set ("ornament", (float) start.ornament);
+        set ("texture", (float) start.texture); set ("variety", (float) start.variety);
+        if (! val (apvts, "freeze")) set ("swing", (float) presetList[(size_t) p].swing);
+    }
+    if (freezeRefused.exchange (false)) if (auto* prm = apvts.getParameter ("freeze")) prm->setValueNotifyingHost (0.f);
+
+    // Synth sounds whose release runs past their natural length get a longer decay
+    if (prepared)
+        for (int r = 0; r < numRoles; ++r)
+        {
+            const juce::String k = kRoleKeys[r];
+            const double ms = val (apvts, "rel_" + k), tune = val (apvts, "tune_" + k);
+            const double want = ms <= 0 ? 1.0 : std::max (1.0, std::min (relMaxSeconds ((Role) r), ms / 1000) * std::pow (2.0, tune / 12) / kSynthNatural[r] * 1.05);
+            if (std::abs (want - synthStretch[(size_t) r]) / synthStretch[(size_t) r] > 0.04)
+            {
+                synthStretch[(size_t) r] = want;
+                auto fresh = makeSynthPool ((Role) r, sampleRate, want);
+                const double span = val (apvts, "span");
+                for (auto& sl : fresh) { measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span); }
+                post ([r, fresh] (Player& pl) mutable {
+                    auto& cur = pl.synth[(size_t) r]; Pool next;
+                    for (auto& sl : cur) for (auto& f : fresh) if (f->id == sl->id) next.push_back (f);
+                    if (next.size() == cur.size()) cur = std::move (next);
+                    pl.spanChanged();
+                });
+            }
+        }
+}
+
+// ---------------------------------------------------------------------------
+// Recordings: analysed on a background thread with the Sample Chopper engine (one kit slot per role,
+// 8 ranked alternatives each), then sliced with up to 3.5 s (Texture 10 s) of source for long releases.
+namespace
+{
+struct Progress : chopper::ProgressSink
+{
+    std::atomic<float>& p; std::function<bool()> cancelled;
+    Progress (std::atomic<float>& pp, std::function<bool()> c) : p (pp), cancelled (std::move (c)) {}
+    void setProgress (float v, const char*) override { p = v; }
+    bool shouldCancel() const override { return cancelled(); }
+};
+juce::String mmss (double s) { const int t = (int) std::lround (s); return juce::String (t / 60) + ":" + juce::String (t % 60).paddedLeft ('0', 2); }
+}
+
+void NodalProcessor::loadRecording (const juce::File& file)
+{
+    if (analysisThread) analysisThread->stopThread (4000);
+    recProgress = 0; setStatus ("Analysing " + file.getFileName() + "...");
+    struct T : juce::Thread
+    {
+        NodalProcessor& o; juce::File f;
+        T (NodalProcessor& p, juce::File file) : juce::Thread ("Nodal analysis"), o (p), f (std::move (file)) {}
+        void run() override
+        {
+            auto s = std::make_unique<chopper::ChopperSession>();
+            s->setRoleTemplate (std::vector<chopper::SoundType> (std::begin (kTemplate), std::end (kTemplate)));
+            chopper::AnalysisSettings st; st.numSlots = numRoles; st.alternativesPerSlot = 8;
+            Progress prog (o.recProgress, [this] { return threadShouldExit(); });
+            juce::String err;
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            if (! s->analyse (f, st, &prog, err)) { o.setStatus ("Couldn't analyse " + f.getFileName() + (err.isNotEmpty() ? ": " + err : juce::String())); return; }
+            if (threadShouldExit()) return;
+            o.buildRecordingPools (*s, f);
+            const auto& res = s->getResult();
+            juce::String counts;
+            static const char* nm[] = { "Kick", "Snare", "Hat", "Rim", "Tom/Bell", "Shaker", "Tone", "Texture" };
+            for (int k = 0; k < chopper::numSoundTypes; ++k) counts << (k ? ", " : "") << nm[k] << " " << res.typeCounts[(size_t) k];
+            o.setStatus (f.getFileName() + " · " + mmss ((double) res.totalSamples / res.sampleRate) + " · " + juce::String ((int) res.slices.size())
+                         + " sounds found in " + juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000, 1) + " s · " + counts + ". Tone sounds are left out.");
+            juce::MessageManager::callAsync ([&o = o, ss = std::shared_ptr<chopper::ChopperSession> (std::move (s)), f = f]() mutable {
+                o.session = ss; o.recFile = f;
+                if (auto* prm = o.apvts.getParameter ("kitRec")) prm->setValueNotifyingHost (1.f);
+            });
+        }
+    };
+    analysisThread = std::make_unique<T> (*this, file);
+    analysisThread->startThread();
+}
+
+void NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce::File& file)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    if (! reader) return;
+    const auto& res = s.getResult();
+    const double sr = reader->sampleRate;
+    std::array<Pool, numRoles> pools;
+    const double span = val (apvts, "span");
+    juce::AudioBuffer<float> buf;
+    for (int r = 0; r < numRoles && r < (int) res.kit.size(); ++r)
+    {
+        const auto& slot = res.kit[(size_t) r];
+        int rank = 0;
+        for (int idx : slot.candidates)
+        {
+            if (rank >= 8) break;
+            auto csl = res.slices[(size_t) idx];
+            chopper::Engine::trimTail (csl, sr);
+            const int64_t start = csl.startSample;
+            const int len = (int) std::min<int64_t> ((int64_t) (relMaxSeconds ((Role) r) * sr), reader->lengthInSamples - start);
+            if (len <= 16) continue;
+            buf.setSize ((int) reader->numChannels, len, false, false, true);
+            reader->read (&buf, 0, len, start, true, true);
+            auto sl = std::make_shared<Slice>();
+            sl->id = ++rank; sl->sampleRate = sr; sl->data.assign ((size_t) len, 0.f);
+            for (int c = 0; c < buf.getNumChannels(); ++c) { auto* d = buf.getReadPointer (c); for (int i = 0; i < len; ++i) sl->data[(size_t) i] += d[i] / (float) buf.getNumChannels(); }
+            sl->nat = std::min ((double) csl.lengthSamples(), (double) len) / sr;
+            normalizePeak (sl->data, kRoleDb[r], (size_t) (sl->nat * sr));
+            sl->delay = onsetDelaySeconds (sl->data, sr);
+            sl->f0 = csl.features.pitchStrength >= 0.35f ? csl.features.pitchHz : 0;
+            sl->name = (mmss ((double) csl.onsetSample / sr) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
+            measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span);
+            pools[(size_t) r].push_back (sl);
+        }
+        reorder (pools[(size_t) r], savedRecOrder[(size_t) r]);
+    }
+    post ([pools] (Player& pl) mutable { pl.rec = std::move (pools); pl.spanChanged(); });
+}
+
+void NodalProcessor::reorder (Pool& p, const std::vector<int>& ids)
+{
+    if (ids.empty()) return;
+    Pool out;
+    for (int id : ids) for (auto& s : p) if (s->id == id) out.push_back (s);
+    for (auto& s : p) if (std::find (out.begin(), out.end(), s) == out.end()) out.push_back (s);
+    p = std::move (out);
+}
+
+// ---------------------------------------------------------------------------
+juce::AudioProcessorEditor* NodalProcessor::createEditor() { return new NodalEditor (*this); }
+
+void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    auto state = apvts.copyState();
+    juce::ValueTree extra ("nodal");
+    extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
+    const auto snap = snapshot();
+    for (int r = 0; r < numRoles; ++r)
+    {
+        juce::StringArray ids; for (int id : snap.poolIds[(size_t) r]) ids.add (juce::String (id));
+        extra.setProperty (juce::Identifier ("order_" + roleKey (r)), ids.joinIntoString (","), nullptr);
+    }
+    extra.setProperty ("orderIsRec", snap.useRec, nullptr);
+    if (session) extra.addChild (session->toValueTree(), -1, nullptr);
+    state.appendChild (extra, nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
+}
+
+void NodalProcessor::setStateInformation (const void* data, int size)
+{
+    auto xml = getXmlFromBinary (data, size);
+    if (! xml) return;
+    auto state = juce::ValueTree::fromXml (*xml);
+    auto extra = state.getChildWithName ("nodal");
+    if (extra.isValid()) state.removeChild (extra, nullptr);
+    apvts.replaceState (state);
+    if (! extra.isValid()) return;
+    const bool orderIsRec = extra["orderIsRec"];
+    for (int r = 0; r < numRoles; ++r)
+    {
+        std::vector<int> ids;
+        for (auto& t : juce::StringArray::fromTokens (extra[juce::Identifier ("order_" + roleKey (r))].toString(), ",", "")) if (t.isNotEmpty()) ids.push_back (t.getIntValue());
+        (orderIsRec ? savedRecOrder : savedSynthOrder)[(size_t) r] = ids;
+    }
+    post ([o = savedSynthOrder] (Player& pl) { for (int r = 0; r < numRoles; ++r) reorder (pl.synth[(size_t) r], o[(size_t) r]); pl.spanChanged(); });
+    const juce::File f (extra["recording"].toString());
+    if (f.existsAsFile()) loadRecording (f); // the recording must stay where it is, like Pullup Selecta's core recordings
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }
