@@ -15,10 +15,12 @@ A stochastic minimal drum sequencer. It writes percussion patterns from rules, l
 - **Repeatable randomness.** Every decision hashes (seed, lane, bar, step, purpose), so a bar sounds the same however playback reaches it.
 - **Anchored mutation.** At phrase boundaries one or two lanes change by a small edit, within a drift limit of their anchor pattern. Anchor lanes never mutate.
 - **Musicality rulebook.** Locked downbeat kick, a syncopation band with re-rolls, at most one Texture hit per two bars, swing capped by tempo, capped timing jitter and attack compensation.
-- **Nine encoder macros:** Density, Complexity, Mutation, Memory (fresh, locked, reshuffle), Variety, Dynamics, Feel, Ornament, Texture.
+- **Nine encoder macros:** Density, Complexity, Mutation, Memory (fresh, locked, reshuffle), Variety, Dynamics, Feel, Ornament, Texture. Each preset starts at its most minimal (Density 0) so you build complexity up yourself.
+- **Freeze:** loops the last 1, 4 or 16 bars you heard until you press it again.
 - **History strip:** hold any of the last 32 bars, and Commit one as the new anchor.
 - **Recording analyser:** finds sounds in up to ~30 minutes of audio, sorts them into Kick, Snare, Hat, Rim, Tom/Bell, Shaker and Texture (Tone is excluded), and keeps up to 8 ranked slices per role. It also measures each slice's pitch and attack delay.
-- **Kit controls:** right-click a slice to make it the main sample. Each role has Tune, Bend, Drift and Snap.
+- **Fit to role:** each role is filtered toward its sound, levelled to the Sample Chopper spectral-slope targets (adjustable SPAN) and lightly compressed, so a kit from dishes or footsteps still balances like kick, snare and hats.
+- **Kit controls:** right-click a slice to make it the main sample. Each role has Tune, Bend, Drift, Release and Snap.
 - **Grid:** triangles sized by velocity, upright for the main slice and tilted for alternatives, with dotted trails for sound length.
 
 ## Layout

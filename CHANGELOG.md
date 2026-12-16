@@ -2,10 +2,17 @@
 
 ## 0.2 — Phase 0 prototype (2026-12-15)
 
+- [Fit to role] (on by default): every role plays through a channel strip built on the Sample Chopper level-matching spec.
+  - Filters push each sound toward its role, never below the spec's rumble high-pass: Kick 25 Hz high-pass, 3 kHz low-pass, +3 dB at 80 Hz; Snare 90 Hz high-pass, +2 dB at 220 Hz; Hat 2.2 kHz high-pass; Rim 250 Hz high-pass, +3 dB at 1.6 kHz; Tom/Bell 60 Hz high-pass; Shaker 1.2 kHz high-pass; Texture 80 Hz to 6 kHz.
+  - Each slice's gain is set to its spectral-slope target (body RMS, energy-weighted band targets) with a −1 dBFS peak ceiling. SPAN (the spec's Low-High span, 0–60 dB) defaults to 24 dB here, because 45 dB left hats about 38 dB under the kick once filtered.
+  - Role compressors sit 8 dB under each role's main-slice peak. Texture is trimmed 8 dB and Tom/Bell 3 dB so they sit behind the drums.
+- Kit Release per role on a log scale, 1 ms up to 3.5 s (Texture up to 10 s), starting at the main slice's natural length (double-click returns there). Every hit ends with a 1.5 ms linear fade so no cut clicks. Longer releases play on into the recording (slices keep 3.5 s of source after the hit, Texture 10 s) or stretch the synth sound's decay. The grid's dotted trails follow Release and Tune.
+- Every preset starts at its most minimal: Density 0, Complexity 25%, Ornament 0, Variety 0 (main slices only) and Texture 25% are reset on each preset load. Memory starts at 75% repeat. Mutation, Memory, Dynamics and Feel keep your settings across presets. Double-click resets a macro to this start.
+- [Freeze] loops the last 1, 4 or 16 bars heard until pressed again (or F). The length can be switched while frozen; it re-cuts the same captured passage. Freeze holds through preset changes: the frozen bars keep their own sounds and tempo, the chosen preset shows dimmed in the grid, and it starts from its first bar at the bar after Freeze is turned off. Mutation readouts pause while frozen, and 1x can be committed as the new anchor.
 - Named Nodal Selecta.
 - Hits are triangles: upright for the main slice, tilted by rank for alternatives (±14° steps). Kit slice numbers show the same tilt.
 - Macros are encoders in two full-width rows: drag from anywhere, shift for fine, double-click to reset.
-- Per-role pitch in the kit: Tune, Bend (glide home over 70 ms), Drift (per hit, seeded; Tom/Bell held to ±0.35 st) and Snap to the nearest semitone.
+- Per-role controls in the kit: Tune, Bend (glide home over 70 ms), Drift (per hit, seeded; Tom/Bell held to ±0.35 st) and Snap to the nearest semitone.
 - The analyser measures each slice's pitch from its strongest partial.
 - Right-click (or long-press) a slice number to make it the main sample.
 - Matrix Pastel look: monospaced, bracketed controls, pastel rows, aquamarine accent.

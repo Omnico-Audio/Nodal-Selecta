@@ -47,7 +47,10 @@ function patToPP(s) {
 const CLAVES = { son: 'x..x..x...x.x...', rumba: 'x..x...x..x.x...', bossa: 'x..x..x...x..x..', gahu: 'x..x..x...x...x.' };
 const CLAVE_ORDER = ['son', 'rumba', 'bossa', 'gahu'];
 
-const DEFAULT_MACROS = { density: 0.5, complexity: 0.5, mutation: 0.5, memory: -0.5, memLen: 4, dynamics: 0.5, feel: 0.5, ornament: 0.5, texture: 0.5, variety: 0.35 };
+// Every preset starts at its most minimal: density 0, few off-beat extras, no ornaments, main slices only,
+// rare Texture and a steadier memory. The user builds complexity up from here.
+const DEFAULT_MACROS = { density: 0, complexity: 0.25, mutation: 0.5, memory: -0.25, memLen: 4, dynamics: 0.5, feel: 0.5, ornament: 0, texture: 0.25, variety: 0 };
+const PRESET_START = ['density', 'complexity', 'ornament', 'texture', 'variety']; // reset to the minimal start on every preset load
 
 class Engine {
   constructor() {

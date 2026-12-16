@@ -19,11 +19,18 @@ const MACROS = [
 ];
 const E = new Engine();
 let ctx = null, master, kitBus, texBus, playing = false, tb = 0, eb0 = 0, nextBarTime = 0, evIdx = 0, timer = null;
-let presetIdx = 0, pendingPreset = null, seedLocked = false, kit = { synth: null, rec: null, use: 'synth' };
+let presetIdx = 0, pendingPreset = null, seedLocked = false, freeze = { on: false, n: 4, pool: [] }, kit = { synth: null, rec: null, use: 'synth' };
 const barTimes = []; let shownBar = -1; const history = []; let holdSel = null;
 const lastSrc = {};
 // Per-role pitch: Tune (semitones), Bend (start offset that glides home), Drift (random per hit), Snap (pitched slices to the nearest semitone)
-const PITCH_DEF = { tune: 0, bend: 0, drift: 0, snap: false };
+const PITCH_DEF = { tune: 0, bend: 0, drift: 0, relMs: null, snap: false };
+// Release: how long each hit sounds, 1 ms to 10 s. null = the slice's natural length (the starting setting).
+// Every hit ends with a 1.5 ms linear fade so a cut never clicks.
+const DECLICK = 0.0015;
+const relMax = role => role === 'Texture' ? 10 : 3.5; // seconds: Texture gets a 10 s window, the rest of the kit 3.5 s
+const natSec = (sl, role) => sl.nat / baseRate(sl, role);                                    // natural length as heard
+const heardSec = (sl, role) => { const P = pitchP[role], r = baseRate(sl, role); return P.relMs == null ? sl.nat / r : Math.min(P.relMs / 1000, relMax(role), sl.buf.duration / r); };
+function declick(gain, peak, end) { gain.setValueAtTime(peak, Math.max(0, end - DECLICK)); gain.linearRampToValueAtTime(0, end); }
 let pitchP = Object.fromEntries(ROLES.map(r => [r, { ...PITCH_DEF }]));
 const BEND_SEC = 0.07;
 const noteName = f => { const m = 69 + 12 * Math.log2(f / 440), n = Math.round(m), c = Math.round((m - n) * 100); return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1) + (c ? (c > 0 ? ' +' : ' ') + c + 'c' : ''); };
@@ -32,27 +39,40 @@ function baseRate(sl, role) { return Math.pow(2, pitchP[role].tune / 12) * snapR
 
 // ---------------- persistence (one viewer's convenience only) ----------------
 const KEY = 'stochmin.v1';
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ presetIdx, macros: E.macros, seed: E.seed, pitch: pitchP })); } catch (e) {} }
-function restore() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (s.pitch) for (const r of ROLES) pitchP[r] = { ...PITCH_DEF, ...(s.pitch[r] || {}) }; presetIdx = s.presetIdx | 0; Object.assign(E.macros, s.macros || {}); E.seed = s.seed | 0 || 1234; } } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ presetIdx, macros: E.macros, seed: E.seed, pitch: pitchP, span })); } catch (e) {} }
+function restore() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (s.pitch) for (const r of ROLES) { pitchP[r] = { ...PITCH_DEF, ...(s.pitch[r] || {}) }; if (pitchP[r].relMs > relMax(r) * 1000) pitchP[r].relMs = relMax(r) * 1000; } presetIdx = s.presetIdx | 0; if (typeof s.span === 'number') span = clamp(s.span, 0, 60); Object.assign(E.macros, s.macros || {}); E.seed = s.seed | 0 || 1234; } } catch (e) {} }
 
 // ---------------- synth kit ----------------
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
 function makeBuf(sr, secs, fn) { const n = Math.floor(sr * secs), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); fn(d, sr, n); return b; }
-function normalize(buf, db) { const d = buf.getChannelData(0); let m = 1e-9; for (const x of d) m = Math.max(m, Math.abs(x)); const g = Math.pow(10, db / 20) / m; for (let i = 0; i < d.length; i++) d[i] *= g; return buf; }
+function normalize(buf, db, n) { const d = buf.getChannelData(0); let m = 1e-9; for (let i = 0, e = Math.min(d.length, n || d.length); i < e; i++) m = Math.max(m, Math.abs(d[i])); const g = Math.pow(10, db / 20) / m; for (let i = 0; i < d.length; i++) d[i] *= g; return buf; }
 const ROLE_DB = { Kick: -2, Snare: -6, Hat: -11, Rim: -9, 'Tom/Bell': -9, Shaker: -13, Texture: -15 };
-function synthKit() {
-  const sr = ctx.sampleRate, K = {};
-  const gen = {
-    Kick: v => makeBuf(sr, 0.5, (d, sr, n) => { let ph = 0; const f0 = 44 + v * 5, f1 = 150 + v * 22, dk = 0.16 + v * 0.03; for (let i = 0; i < n; i++) { const t = i / sr, f = f0 + (f1 - f0) * Math.exp(-t / 0.03); ph += 6.2832 * f / sr; d[i] = Math.sin(ph) * Math.exp(-t / dk) + (t < 0.004 ? (1 - t / 0.004) * 0.4 : 0); } }),
-    Snare: v => makeBuf(sr, 0.35, (d, sr, n) => { const r = lcg(11 + v); let lp = 0, hp = 0, prev = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); lp += (w - lp) * (0.35 + v * 0.06); hp = lp - prev; prev = lp; d[i] = hp * 1.6 * Math.exp(-t / (0.09 + v * 0.015)) + Math.sin(6.2832 * (178 + v * 14) * t) * 0.7 * Math.exp(-t / 0.05); } }),
-    Hat: v => makeBuf(sr, 0.18, (d, sr, n) => { const r = lcg(23 + v); let a = 0, b = 0; const dk = 0.022 + v * 0.011; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h1 = w - a; a = w; const h2 = h1 - b; b = h1; const met = Math.sign(Math.sin(6.2832 * 3270 * t)) * Math.sign(Math.sin(6.2832 * (5120 + v * 300) * t)); d[i] = (h2 * 0.8 + met * 0.25) * Math.exp(-t / dk); } }),
-    Rim: v => makeBuf(sr, 0.08, (d, sr, n) => { const r = lcg(31 + v); for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.sin(6.2832 * (1650 + v * 140) * t) * Math.exp(-t / 0.012) + Math.sin(6.2832 * (520 + v * 40) * t) * 0.5 * Math.exp(-t / 0.018) + r() * 0.5 * Math.exp(-t / 0.002); } }),
-    'Tom/Bell': v => makeBuf(sr, 0.9, (d, sr, n) => { const f = 290 + v * 45, P = [[1, 1, 0.35], [2.76, 0.55, 0.18], [5.4, 0.3, 0.09], [8.93, 0.14, 0.05]]; for (let i = 0; i < n; i++) { const t = i / sr; let s = 0; for (const [m, a, dk] of P) s += a * Math.sin(6.2832 * f * m * t) * Math.exp(-t / dk); d[i] = s * Math.min(1, t / 0.0015); } }),
-    Shaker: v => makeBuf(sr, 0.22, (d, sr, n) => { const r = lcg(41 + v); let a = 0; const at = 0.012 + v * 0.004, dk = 0.05 + v * 0.012; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h = w - a; a = w * 0.6; d[i] = h * Math.min(1, t / at) * Math.exp(-Math.max(0, t - at) / dk) * (0.7 + 0.3 * Math.sin(6.2832 * 38 * t)); } }),
-    Texture: v => makeBuf(sr, 2.6, (d, sr, n) => { const r = lcg(53 + v); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const c = 0.02 + 0.06 * (0.5 + 0.5 * Math.sin(6.2832 * (0.6 + v * 0.15) * t)); lp += (w - lp) * c; d[i] = lp * 3 * Math.min(1, t / 0.7) * Math.exp(-Math.max(0, t - 0.9) / 0.6); } }),
-  };
-  for (const role of ROLES) K[role] = Array.from({ length: 6 }, (_, v) => { const buf = normalize(gen[role](v), ROLE_DB[role] - v * 0.6); return { id: v + 1, buf, name: 'synth ' + (v + 1), delay: onsetDelay(buf.getChannelData(0), sr) }; });
-  return K;
+// Natural lengths of the synth sounds; a release longer than this stretches the decay by L so the sound really rings on.
+const SYN_LEN = { Kick: 0.5, Snare: 0.35, Hat: 0.18, Rim: 0.08, 'Tom/Bell': 0.9, Shaker: 0.22, Texture: 2.6 };
+const SYN_GEN = {
+  Kick: (v, L, sr) => makeBuf(sr, 0.5 * L, (d, sr, n) => { let ph = 0; const f0 = 44 + v * 5, f1 = 150 + v * 22, dk = (0.16 + v * 0.03) * L; for (let i = 0; i < n; i++) { const t = i / sr, f = f0 + (f1 - f0) * Math.exp(-t / 0.03); ph += 6.2832 * f / sr; d[i] = Math.sin(ph) * Math.exp(-t / dk) + (t < 0.004 ? (1 - t / 0.004) * 0.4 : 0); } }),
+  Snare: (v, L, sr) => makeBuf(sr, 0.35 * L, (d, sr, n) => { const r = lcg(11 + v); let lp = 0, hp = 0, prev = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); lp += (w - lp) * (0.35 + v * 0.06); hp = lp - prev; prev = lp; d[i] = hp * 1.6 * Math.exp(-t / ((0.09 + v * 0.015) * L)) + Math.sin(6.2832 * (178 + v * 14) * t) * 0.7 * Math.exp(-t / (0.05 * L)); } }),
+  Hat: (v, L, sr) => makeBuf(sr, 0.18 * L, (d, sr, n) => { const r = lcg(23 + v); let a = 0, b = 0; const dk = (0.022 + v * 0.011) * L; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h1 = w - a; a = w; const h2 = h1 - b; b = h1; const met = Math.sign(Math.sin(6.2832 * 3270 * t)) * Math.sign(Math.sin(6.2832 * (5120 + v * 300) * t)); d[i] = (h2 * 0.8 + met * 0.25) * Math.exp(-t / dk); } }),
+  Rim: (v, L, sr) => makeBuf(sr, 0.08 * L, (d, sr, n) => { const r = lcg(31 + v); for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.sin(6.2832 * (1650 + v * 140) * t) * Math.exp(-t / (0.012 * L)) + Math.sin(6.2832 * (520 + v * 40) * t) * 0.5 * Math.exp(-t / (0.018 * L)) + r() * 0.5 * Math.exp(-t / 0.002); } }),
+  'Tom/Bell': (v, L, sr) => makeBuf(sr, 0.9 * L, (d, sr, n) => { const f = 290 + v * 45, P = [[1, 1, 0.35], [2.76, 0.55, 0.18], [5.4, 0.3, 0.09], [8.93, 0.14, 0.05]]; for (let i = 0; i < n; i++) { const t = i / sr; let s = 0; for (const [m, a, dk] of P) s += a * Math.sin(6.2832 * f * m * t) * Math.exp(-t / (dk * L)); d[i] = s * Math.min(1, t / 0.0015); } }),
+  Shaker: (v, L, sr) => makeBuf(sr, 0.22 * L, (d, sr, n) => { const r = lcg(41 + v); let a = 0; const at = 0.012 + v * 0.004, dk = (0.05 + v * 0.012) * L; for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const h = w - a; a = w * 0.6; d[i] = h * Math.min(1, t / at) * Math.exp(-Math.max(0, t - at) / dk) * (0.7 + 0.3 * Math.sin(6.2832 * 38 * t)); } }),
+  Texture: (v, L, sr) => makeBuf(sr, 2.6 * L, (d, sr, n) => { const r = lcg(53 + v); let lp = 0; const hold = 0.9 + 1.2 * (L - 1); for (let i = 0; i < n; i++) { const t = i / sr, w = r(); const c = 0.02 + 0.06 * (0.5 + 0.5 * Math.sin(6.2832 * (0.6 + v * 0.15) * t)); lp += (w - lp) * c; d[i] = lp * 3 * Math.min(1, t / 0.7) * Math.exp(-Math.max(0, t - hold) / (0.6 * L)); } }),
+};
+function synthRole(role, L) {
+  const sr = ctx.sampleRate;
+  return Array.from({ length: 6 }, (_, v) => { const buf = normalize(SYN_GEN[role](v, L, sr), ROLE_DB[role] - v * 0.6); return { id: v + 1, buf, nat: SYN_LEN[role], stretch: L, name: 'synth ' + (v + 1), delay: onsetDelay(buf.getChannelData(0), sr) }; });
+}
+function synthKit() { const K = {}; for (const role of ROLES) K[role] = synthRole(role, synthStretch(role)); return K; }
+function synthStretch(role) { const ms = pitchP[role].relMs; return ms == null ? 1 : Math.max(1, Math.min(relMax(role), ms / 1000) * Math.pow(2, pitchP[role].tune / 12) / SYN_LEN[role] * 1.05); }
+const stretchT = {};
+function restretchSynth(role) { // rebuild a role's synth sounds when its release needs a longer decay (keeps the user's slice order)
+  clearTimeout(stretchT[role]);
+  stretchT[role] = setTimeout(() => {
+    if (!kit.synth) return; const L = synthStretch(role), cur = kit.synth[role][0].stretch;
+    if (Math.abs(L - cur) / cur < 0.04) return;
+    const fresh = synthRole(role, L); kit.synth[role] = kit.synth[role].map(s => fresh[s.id - 1]); fitPool({ [role]: kit.synth[role] });
+    refreshTrails();
+  }, 150);
 }
 // perceived-onset delay: time from first sound to half of peak envelope (capped at 30 ms)
 function onsetDelay(d, sr) {
@@ -62,6 +82,81 @@ function onsetDelay(d, sr) {
   return Math.min(0.03, (e - s) / sr);
 }
 
+// ---------------- role channel strips (from the Sample Chopper level-matching spec) ----------------
+// Filters push each sound toward its role; the spec's rumble high-pass is the floor of every high-pass here.
+// Compression thresholds sit just above each role's spectral-slope level so it tames peaks without flattening hits.
+const ROLE_CHAIN = {
+  Kick:       { hp: 25,   lp: 3000,  shelf: [80, 3],          comp: [-14, 4, 0.012, 0.12], why: 'rumble cut at 25 Hz, highs rolled off above 3 kHz, +3 dB low shelf at 80 Hz' },
+  Snare:      { hp: 90,   lp: 11000, peak: [220, 2, 1],       comp: [-28, 4, 0.006, 0.10], why: 'cut below 90 Hz, +2 dB body at 220 Hz, highs above 11 kHz softened' },
+  Hat:        { hp: 2200, lp: 0,                              comp: [-45, 2, 0.002, 0.06], why: 'everything under 2.2 kHz removed (spec minimum 300 Hz), so only the sizzle is left' },
+  Rim:        { hp: 250,  lp: 9000,  peak: [1600, 3, 1.2],    comp: [-36, 3, 0.003, 0.07], why: 'cut below 250 Hz, +3 dB click at 1.6 kHz, highs above 9 kHz softened' },
+  'Tom/Bell': { hp: 60,   lp: 9000,                           comp: [-28, 2.5, 0.008, 0.15], trim: -3, why: 'cut below 60 Hz, highs above 9 kHz softened, 3 dB down' },
+  Shaker:     { hp: 1200, lp: 14000,                          comp: [-45, 2, 0.004, 0.08], why: 'cut below 1.2 kHz (spec minimum 150 Hz), air above 14 kHz trimmed' },
+  Texture:    { hp: 80,   lp: 6000,                           comp: [-40, 3, 0.03, 0.30], trim: -8, why: 'cut below 80 Hz and above 6 kHz, and 8 dB down, so it sits behind the kit' },
+};
+// Spectral-slope levels: band edges and target RMS (dB) per band; a sound's target is the energy-weighted mix of these.
+const SLOPE_EDGES = [125, 200, 2000, 6000, 10000], SLOPE_DB = [-14, -21, -33, -47.6, -54.5, -59], CEILING_DB = -1;
+let fitOn = true, span = 24; const buses = {};
+// The spec's Low-High span (0-60 dB, default 45 there): the band targets are scaled along the same slope.
+const slopeDb = i => SLOPE_DB[0] + (SLOPE_DB[i] - SLOPE_DB[0]) * span / 45;
+function chainNodes(c, role, ac) { // filter nodes for a role, connected in series; returns [first, last]
+  const n = [];
+  const bq = (type, f, g = 0, q = 0.707) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = g; b.Q.value = q; n.push(b); return b; };
+  const C = ROLE_CHAIN[role];
+  bq('highpass', C.hp); if (C.lp) bq('lowpass', C.lp);
+  if (C.shelf) bq('lowshelf', C.shelf[0], C.shelf[1]); if (C.peak) bq('peaking', C.peak[0], C.peak[1], C.peak[2]);
+  for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]);
+  return n;
+}
+function makeBuses() {
+  for (const r of ROLES) {
+    const input = ctx.createGain(), f = chainNodes(null, r, ctx), comp = ctx.createDynamicsCompressor(), out = ctx.createGain();
+    const [thr, ratio, att, rel] = ROLE_CHAIN[r].comp;
+    comp.threshold.value = thr; comp.ratio.value = ratio; comp.attack.value = att; comp.release.value = rel; comp.knee.value = 6;
+    input.connect(f[0]); f[f.length - 1].connect(comp); comp.connect(out);
+    const dest = r === 'Texture' ? texBus : kitBus; out.connect(dest);
+    const dry = ctx.createGain(); dry.connect(dest); // bypass path when Fit to role is off
+    buses[r] = { input, dry, comp };
+  }
+}
+const busFor = role => fitOn ? buses[role].input : buses[role].dry;
+// Gain that brings a slice to its spectral-slope level after the role filters, capped by the -1 dBFS ceiling.
+async function fitGain(sl, role) {
+  const sr = sl.buf.sampleRate, n = Math.max(256, Math.min(sl.buf.length, Math.round(sl.nat * sr)));
+  const oc = new OfflineAudioContext(1, n, sr), src = oc.createBufferSource(); src.buffer = sl.buf;
+  const f = chainNodes(null, role, oc); src.connect(f[0]); f[f.length - 1].connect(oc.destination); src.start();
+  const d = (await oc.startRendering()).getChannelData(0);
+  const blk = Math.max(1, Math.round(sr * 0.01)), nb = Math.floor(n / blk), db = [];
+  for (let b = 0; b < nb; b++) { let e = 0; for (let i = b * blk; i < (b + 1) * blk; i++) e += d[i] * d[i]; db.push(10 * Math.log10(e / blk + 1e-20)); }
+  const top = Math.max(...db); let e = 0, cnt = 0, pk = 1e-9; const body = [];
+  db.forEach((v, b) => { if (v >= top - 20) { body.push(b); for (let i = b * blk; i < (b + 1) * blk; i++) { e += d[i] * d[i]; cnt++; } } });
+  for (const x of d) pk = Math.max(pk, Math.abs(x));
+  const rms = 10 * Math.log10(e / Math.max(1, cnt) + 1e-20);
+  // band shares over the body (zero-padded FFT of the body region)
+  const N = 8192, re = new Float32Array(N), im = new Float32Array(N), b0 = body[0] * blk, len = Math.min(N, (body[body.length - 1] + 1) * blk - b0);
+  for (let i = 0; i < len; i++) re[i] = d[b0 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / len));
+  fftMain(re, im);
+  const share = Array(6).fill(0); let tot = 1e-20;
+  for (let k = 1; k < N / 2; k++) { const f = k * sr / N, p = re[k] * re[k] + im[k] * im[k]; let band = SLOPE_EDGES.findIndex(edge => f < edge); if (band < 0) band = 5; share[band] += p; tot += p; }
+  sl.fit = { rms, pkDb: 20 * Math.log10(pk), shares: share.map(x => x / tot) }; applySpan(sl, role);
+  return sl.fit;
+}
+function applySpan(sl, role) { // recompute a slice's gain from its stored measurements (instant when SPAN moves)
+  const F = sl.fit; if (!F) return;
+  F.target = F.shares.reduce((a, s, i) => a + s * slopeDb(i), 0) + (ROLE_CHAIN[role].trim || 0);
+  let g = F.target - F.rms; F.ceilingLimited = F.pkDb + g > CEILING_DB; if (F.ceilingLimited) g = CEILING_DB - F.pkDb;
+  F.gain = Math.pow(10, g / 20); F.peakOut = F.pkDb + g;
+}
+// Each role's compressor sits 8 dB under its main slice's peak, so it takes a few dB off the loudest hits.
+function updateComps() { if (!ctx) return; for (const r of ROLES) { const sl = pool(r)[0]; if (sl && sl.fit && buses[r]) buses[r].comp.threshold.value = clamp(sl.fit.peakOut - 8, -60, -3); } }
+function fftMain(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const h = i + k + len / 2, vr = re[h] * cr - im[h] * ci, vi = re[h] * ci + im[h] * cr; re[h] = re[i + k] - vr; im[h] = im[i + k] - vi; re[i + k] += vr; im[i + k] += vi; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+}
+async function fitPool(pools) { for (const r of ROLES) for (const sl of pools[r] || []) await fitGain(sl, r); renderPools(); updateComps(); }
+const slGain = sl => fitOn && sl.fit ? sl.fit.gain : 1;
+
 // ---------------- audio ----------------
 function ensureAudio() {
   if (ctx) return;
@@ -69,12 +164,13 @@ function ensureAudio() {
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.15;
   master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp); comp.connect(ctx.destination);
   kitBus = ctx.createGain(); kitBus.connect(master); texBus = ctx.createGain(); texBus.connect(master);
-  kit.synth = synthKit(); renderPools();
+  makeBuses();
+  kit.synth = synthKit(); renderPools(); fitPool(kit.synth);
 }
 function pool(role) { const rec = kit.use === 'rec' && kit.rec && kit.rec[role] && kit.rec[role].length ? kit.rec[role] : null; return rec || kit.synth[role]; }
 function playEvent(e, t) {
-  const L = E.lanes[e.l];
-  if (E.mutes.has(e.l) || (E.solos.size && !E.solos.has(e.l))) return;
+  const L = e.L || E.lanes[e.l], live = L === E.lanes[e.l]; // frozen events keep the lane they were played with
+  if (live && (E.mutes.has(e.l) || (E.solos.size && !E.solos.has(e.l)))) return;
   const pl = pool(L.role); if (!pl || !pl.length) return;
   const fromRec = pl !== kit.synth[L.role];
   let sl = pl[Math.min(e.sel, pl.length - 1)], rate = 1;
@@ -92,11 +188,13 @@ function playEvent(e, t) {
     if (P.bend) { src.playbackRate.setValueAtTime(rate * Math.pow(2, P.bend / 12), tt); src.playbackRate.exponentialRampToValueAtTime(rate, tt + BEND_SEC); }
     else src.playbackRate.value = rate;
     const v = e.v * (e.rat ? 1 + (e.rat.velEnd - 1) * (k / Math.max(1, hits - 1)) : 1);
-    g.gain.value = Math.pow(v, 1.6);
-    src.connect(g); g.connect(L.role === 'Texture' ? texBus : kitBus);
+    const peak = Math.pow(v, 1.6) * slGain(sl); g.gain.value = peak;
+    src.connect(g); g.connect(busFor(L.role));
     const off = Math.min(e.startMs / 1000, sl.buf.duration * 0.5);
     let dur = sl.buf.duration - off;
     if (e.excerpt && L.role === 'Texture') dur = Math.min(dur, 4 * 60 / E.bpm * (1 + (e.v > 0.5 ? 1 : 0)));
+    dur = Math.min(dur, heardSec(sl, L.role) * rate);   // release, in buffer time
+    declick(g.gain, peak, tt + dur / rate);
     // choke: a new hit before 70% of the last one's length fades it (never a hard cut)
     const last = lastSrc[e.l];
     if (last && tt < last.t + 0.7 * last.len) { try { last.g.gain.setTargetAtTime(0, tt, 0.008); } catch (x) {} }
@@ -110,7 +208,9 @@ function playEvent(e, t) {
 const shownBarFor = t => { let b = tb; for (const [bb, bt] of barTimes) if (bt <= t) b = bb; return b; };
 // ---------------- transport ----------------
 const tickSec = () => 60 / E.bpm / TPB;
-function barRender(b) { const r = E.render(b - eb0); if (!r.sorted) r.sorted = r.events.slice().sort((a, c) => (a.t * tickSec() * 1000 + a.off) - (c.t * tickSec() * 1000 + c.off)); return r; }
+const sortEvents = r => { if (!r.sorted) r.sorted = r.events.slice().sort((a, c) => (a.t * tickSec() * 1000 + a.off) - (c.t * tickSec() * 1000 + c.off)); return r; };
+function frozenBar(b) { if (!freeze.bars || b < freeze.fromTb || (!freeze.on && b > freeze.endTb)) return null; const n = freeze.bars.length; return freeze.bars[((b - freeze.fromTb) % n + n) % n]; }
+function barRender(b) { const f = frozenBar(b); return sortEvents(f || E.render(b - eb0)); }
 function schedule() {
   const ahead = ctx.currentTime + 0.12;
   for (let guard = 0; guard < 4; guard++) {
@@ -185,13 +285,15 @@ function laneAction(i, a, btn) {
     updateSliceNames(); renderPools(); audition(pl[0], E.lanes[i].role);
   }
 }
-function showBar(eb, force) {
+function showBar(eb, force, given) {
   if (eb < 0) eb = 0;
-  const r = E.render(eb), stepSec = l => l.res * 60 / E.bpm / TPB;
+  const preview = freeze.on && freeze.preset !== presetIdx;
+  $('grid').classList.toggle('queued', preview);
+  const r = given && !preview ? given : E.render(preview ? 0 : eb), stepSec = l => l.res * 60 / E.bpm / TPB;
   r.cells.forEach((c, i) => {
     const els = laneEls[i]; if (!els) return;
-    const L = E.lanes[i], pl = ctx ? pool(L.role) : null;
-    const ring = pl ? pl[0].buf.duration / stepSec(L) : 1; // sound length in steps
+    const L = E.lanes[i]; if (!L) return; const pl = ctx ? pool(L.role) : null;
+    const ring = pl ? heardSec(pl[0], L.role) / stepSec(L) : 1; // heard length in steps
     const vel = new Map(); for (const e of r.events) if (e.l === i) vel.set(Math.round(e.t / L.res), e);
     c.cells.forEach((x, j) => {
       const st = els.st[j], tr = els.tr[j]; if (!st) return;
@@ -212,10 +314,11 @@ function showBar(eb, force) {
     });
   });
   const st = E.state(eb);
-  for (const [i] of st.changed) { const row = laneEls[i] && laneEls[i].row; if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+  const held = E.hold || freeze.on;
+  if (!held) for (const [i] of st.changed) { const row = laneEls[i] && laneEls[i].row; if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
   const every = E.preset.every, toNext = every - (eb % every);
   const band = r.sync <= 0.25 ? 'minimal' : r.sync <= 0.45 ? 'groove' : 'high';
-  $('status').innerHTML = `<span>BAR <b>${eb + 1}</b></span><span>MUTATION IN <b>${toNext}</b></span><span>SYNC <b>${r.sync.toFixed(2)}</b> ${band}</span><span>HITS <b>${r.onsets}</b></span>${E.hold ? '<span><b>HOLDING ' + E.hold.bars.length + '</b></span>' : ''}<span id="change">${st.note ? 'changed: ' + st.note : ''}</span>`;
+  $('status').innerHTML = `<span>BAR <b>${eb + 1}</b></span><span>${held ? 'MUTATION <b>paused</b>' : 'MUTATION IN <b>' + toNext + '</b>'}</span><span>SYNC <b>${r.sync.toFixed(2)}</b> ${band}</span><span>HITS <b>${r.onsets}</b></span>${freeze.on ? '<span><b>FROZEN ' + freeze.bars.length + '</b>' + (preview ? ' · next: <b>' + E.preset.name + '</b> when Freeze is off' : '') + '</span>' : E.hold ? '<span><b>HOLDING ' + E.hold.bars.length + '</b></span>' : ''}<span id="change">${st.note && !held ? 'changed: ' + st.note : ''}</span>`;
 }
 
 // ---------------- UI: history ----------------
@@ -242,6 +345,7 @@ function drawHistory() {
 $('hist').addEventListener('click', ev => {
   const cv = $('hist'), n = 32, k = Math.floor(ev.offsetX / (cv.clientWidth / n)) - (n - history.length);
   const h = history[k]; if (!h || h.preset !== presetIdx) return;
+  if (freeze.on) { if (freeze.preset !== presetIdx) return; endFreeze(); }
   if (ev.shiftKey && holdSel) holdSel = [Math.min(holdSel[0], h.tb), Math.max(holdSel[1], h.tb)];
   else holdSel = [h.tb, h.tb];
   const bars = history.filter(x => x.tb >= holdSel[0] && x.tb <= holdSel[1] && x.preset === presetIdx).map(x => x.r);
@@ -250,11 +354,13 @@ $('hist').addEventListener('click', ev => {
   $('hhint').textContent = `Holding ${bars.length} bar${bars.length > 1 ? 's' : ''} on loop from the next bar. Commit makes ${bars.length > 1 ? 'a single held bar' : 'it'} the new anchor.`;
   drawHistory();
 });
-function releaseHold() { E.hold = null; holdSel = null; invalidate(false); $('release').disabled = true; $('commit').disabled = true; $('hhint').textContent = 'History: the last 32 bars. Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it.'; drawHistory(); }
+function releaseHold() { endFreeze(); E.hold = null; holdSel = null; invalidate(false); $('release').disabled = true; $('commit').disabled = true; $('hhint').textContent = 'History: the last 32 bars. Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it.'; drawHistory(); }
 $('release').onclick = releaseHold;
 $('commit').onclick = () => {
-  if (!E.hold || E.hold.bars.length !== 1) return;
-  const r = E.hold.bars[0], b = changedFrom();
+  const r = freeze.on ? (freeze.bars.length === 1 && freeze.preset === presetIdx ? freeze.bars[0] : null) : (E.hold && E.hold.bars.length === 1 ? E.hold.bars[0] : null);
+  if (!r) return;
+  if (freeze.on) endFreeze();
+  const b = changedFrom();
   E.lanes.forEach((l, i) => {
     const spb = BAR / l.res; if (l.len !== spb || !['pat', 'prob', 'metric'].includes(l.g.t)) return;
     const pp = Array(spb).fill(0), gf = Array(spb).fill(0);
@@ -272,10 +378,14 @@ function frame() {
   if (cur) {
     if (cur[0] !== shownBar) {
       shownBar = cur[0];
-      const eb = shownBar - eb0;
-      if (eb >= 0) {
+      const eb = shownBar - eb0, fb = frozenBar(shownBar);
+      if (fb) {
+        showBar(Math.max(0, eb), false, fb);
+        history.push({ tb: shownBar, r: fb, lanes: fb.lanes, preset: freeze.preset, frozen: true }); if (history.length > 32) history.shift();
+        drawHistory();
+      } else if (eb >= 0) {
         showBar(eb);
-        history.push({ tb: shownBar, r: E.render(eb), lanes: E.lanes, preset: presetIdx }); if (history.length > 32) history.shift();
+        history.push({ tb: shownBar, r: E.render(eb), lanes: E.lanes, preset: presetIdx, frozen: !!E.hold }); if (history.length > 32) history.shift();
         drawHistory();
       }
     }
@@ -298,13 +408,18 @@ function fillPresetSelect() {
 function loadPreset(i, now) {
   presetIdx = (i + PRESETS.length) % PRESETS.length;
   const p = PRESETS[presetIdx]; E.load(p);
-  $('preset').value = presetIdx; $('bpm').value = p.bpm; $('swing').value = p.swing; swingLabel();
-  $('family').textContent = `${p.bank} · ${p.family} · mutates every ${p.every} bar${p.every > 1 ? 's' : ''} at ${Math.round(p.mut * 100)}%`; $('family').title = $('family').textContent;
-  releaseHoldSilently(); buildGrid(); save();
+  for (const k of PRESET_START) E.macros[k] = DEFAULT_MACROS[k];
+  if ($('m_density')) buildMacros(); // show the minimal start
+  $('preset').value = presetIdx;
+  if (freeze.on) { E.bpm = freeze.bpm; E.swing = freeze.swing; } // frozen bars keep their tempo until Freeze is off
+  else { $('bpm').value = p.bpm; $('swing').value = p.swing; swingLabel(); }
+  $('family').textContent = `${p.bank} · ${p.family} · mutates every ${p.every} bar${p.every > 1 ? 's' : ''} at ${Math.round(p.mut * 100)}%` + (freeze.on ? ' · waiting for Freeze to turn off' : ''); $('family').title = $('family').textContent;
+  if (!freeze.on) releaseHoldSilently(); else { holdSel = null; updateCommit(); }
+  buildGrid(); save();
   document.querySelectorAll('.lbtn .on').forEach(b => b.classList.remove('on'));
 }
-function releaseHoldSilently() { holdSel = null; $('release').disabled = true; $('commit').disabled = true; }
-function choosePreset(i) { if (playing) { pendingPreset = (i + PRESETS.length) % PRESETS.length; $('preset').value = pendingPreset; $('family').textContent = 'switching at the next bar…'; } else loadPreset(i); }
+function releaseHoldSilently() { freeze.pool = []; holdSel = null; $('release').disabled = true; $('commit').disabled = true; }
+function choosePreset(i) { if (playing) { pendingPreset = (i + PRESETS.length) % PRESETS.length; $('preset').value = pendingPreset; $('family').textContent = freeze.on ? 'queued: plays when Freeze is turned off' : 'switching at the next bar…'; } else loadPreset(i); }
 function swingLabel() {
   E.swing = +$('swing').value; const cap = E.swingCap(), eff = Math.round(E.swingEff());
   $('swingV').textContent = eff + '%' + (E.swing > cap ? ' cap ' + cap : ''); $('swingV').title = E.swing > cap ? 'Capped at ' + cap + '% for this tempo (rulebook)' : '';
@@ -316,6 +431,44 @@ $('play').onclick = () => playing ? stop() : start();
 $('bpm').onchange = e => { E.bpm = clamp(+e.target.value || 124, 60, 180); e.target.value = E.bpm; swingLabel(); invalidate(false); };
 $('swing').oninput = () => { swingLabel(); invalidate(false); };
 $('seed').onchange = e => { E.seed = (+e.target.value) | 0; E.S = []; invalidate(false); save(); };
+// Freeze: loop the last 1, 4 or 16 bars heard until Freeze is pressed again. It survives preset changes:
+// frozen events carry their own lanes, and a preset chosen meanwhile starts from its first bar after Freeze ends.
+function setFreezeOn(on) { freeze.on = on; $('freeze').classList.toggle('on', on); $('freeze').setAttribute('aria-pressed', on); }
+function updateCommit() { $('commit').disabled = !(freeze.on ? freeze.bars.length === 1 && freeze.preset === presetIdx : E.hold && E.hold.bars.length === 1); }
+function applyFreeze() {
+  const src = freeze.pool.slice(-freeze.n);
+  freeze.bars = src.map(h => ({ ...h.r, lanes: h.lanes, sorted: null, events: h.r.events.map(e => ({ ...e, L: h.lanes[e.l] })) }));
+  holdSel = [src[0].tb, src[src.length - 1].tb];
+  $('release').disabled = false; updateCommit();
+  $('hhint').textContent = `Frozen: the last ${src.length} bar${src.length > 1 ? 's' : ''} you heard repeat until you press [Freeze] again, even if you change preset.` + (src.length < freeze.n ? ` Only ${src.length} bar${src.length > 1 ? 's' : ''} had played, so that's what's frozen.` : '') + (src.length === 1 ? ' Commit makes it the new anchor.' : '');
+  drawHistory(); if (shownBar >= 0) showBar(shownBar - eb0, false, frozenBar(shownBar));
+}
+function endFreeze() {
+  if (!freeze.on) return;
+  const changed = freeze.preset !== presetIdx;
+  setFreezeOn(false); freeze.endTb = playing ? tb : -1; holdSel = null; // the bar already playing finishes frozen
+  if (changed) {
+    const p = PRESETS[presetIdx];
+    E.bpm = p.bpm; E.swing = p.swing; $('bpm').value = p.bpm; $('swing').value = p.swing; swingLabel();
+    $('family').textContent = `${p.bank} · ${p.family} · mutates every ${p.every} bar${p.every > 1 ? 's' : ''} at ${Math.round(p.mut * 100)}%`;
+    if (playing) { eb0 = tb + 1; E.reset(); } // the new preset starts from its first bar at the next bar
+  } else invalidate(false);
+  $('grid').classList.remove('queued');
+}
+function toggleFreeze() {
+  if (freeze.on) { releaseHold(); return; }
+  const pool = history.filter(h => h.preset === presetIdx && !h.frozen).slice(-16);
+  if (!playing || !pool.length) { $('hhint').textContent = 'Freeze captures what you just heard, so start playback first.'; return; }
+  E.hold = null;
+  freeze.pool = pool; freeze.preset = presetIdx; freeze.bpm = E.bpm; freeze.swing = E.swing; freeze.fromTb = tb + 1; freeze.endTb = Infinity;
+  setFreezeOn(true); applyFreeze();
+}
+$('freeze').onclick = toggleFreeze;
+document.querySelectorAll('#flen button').forEach(b => b.onclick = () => {
+  freeze.n = +b.dataset.n;
+  document.querySelectorAll('#flen button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (freeze.on) applyFreeze(); // re-cut the same captured passage
+});
 $('seedLock').onclick = e => { seedLocked = !seedLocked; e.target.classList.toggle('on', seedLocked); };
 $('shuffle').onclick = () => { E.salt++; invalidate(false); };
 $('remix').onclick = () => { E.forced.push({ bar: changedFrom(), salt: (Math.random() * 1e6) | 0 }); invalidate(true); };
@@ -330,6 +483,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
   if (e.key === 'ArrowLeft') choosePreset((pendingPreset ?? presetIdx) - 1);
   if (e.key === 'ArrowRight') choosePreset((pendingPreset ?? presetIdx) + 1);
+  if (e.key === 'f' || e.key === 'F') toggleFreeze();
 });
 const MACRO_ROWS = [['density', 'complexity', 'mutation', 'memory', 'variety'], ['dynamics', 'feel', 'ornament', 'texture']];
 function buildMacros() {
@@ -375,31 +529,45 @@ function fillBar(el, bipolar) {
 // ---------------- kit panel ----------------
 function audition(sl, role) {
   if (!ctx || !sl) return; ctx.resume();
-  const s = ctx.createBufferSource(); s.buffer = sl.buf; const g = ctx.createGain(); g.gain.value = 0.9; s.connect(g); g.connect(master);
+  const s = ctx.createBufferSource(); s.buffer = sl.buf; const g = ctx.createGain(); const pk = 0.9 * (role ? slGain(sl) : 1); g.gain.value = pk; s.connect(g); g.connect(role ? busFor(role) : master);
   const r = role ? baseRate(sl, role) : 1, P = role ? pitchP[role] : PITCH_DEF, t = ctx.currentTime + 0.01;
   if (P.bend) { s.playbackRate.setValueAtTime(r * Math.pow(2, P.bend / 12), t); s.playbackRate.exponentialRampToValueAtTime(r, t + BEND_SEC); } else s.playbackRate.value = r;
-  s.start(t);
+  const d = Math.min(sl.buf.duration, (role ? heardSec(sl, role) : sl.nat) * r);
+  declick(g.gain, pk, t + d / r);
+  s.start(t, 0, d);
 }
-const PITCH_UI = [['tune', 'TUNE', -24, 24, 0.1, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' st'], ['bend', 'BEND', -24, 24, 1, v => (v > 0 ? '+' : '') + v + ' st'], ['drift', 'DRIFT', 0, 12, 0.1, v => '±' + v.toFixed(1)]];
+const PITCH_UI = [['tune', 'TUNE', -24, 24, 0.1, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' st'], ['bend', 'BEND', -24, 24, 1, v => (v > 0 ? '+' : '') + v + ' st'], ['drift', 'DRIFT', 0, 12, 0.1, v => '±' + v.toFixed(1)], ['rel', 'RELEASE', 0, 1000, 1, null]];
+const relPos = ms => Math.round(250 * Math.log10(Math.max(1, ms)));      // 0..1000 ↔ 1 ms..10 s (log)
+const posMs = v => Math.pow(10, v / 250);
+const fmtMs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 9995 ? 2 : 1) + ' s';
 function renderPools() {
   if (!ctx) return;
-  $('pools').innerHTML = ROLES.map(r => { const pl = pool(r), P = pitchP[r]; return `<div class="pool" style="--c:${COLORS[r]}"><span class="mk"></span><span class="nm">${r}</span><div class="chips">${pl.map((s, k) => `<button data-r="${r}" data-k="${k}" ${k === 0 ? 'aria-current="true"' : ''} title="${k === 0 ? 'Main sample · ' : 'Alternative, plays tilted ' + (tilt(k) > 0 ? '+' : '') + tilt(k) + '° · '}${s.name}${s.info ? ' · ' + s.info : ''}"><i class="tri" style="--r:${tilt(k)}deg"></i>${s.id}</button>`).join('')}</div>
-    <div class="pitch">${PITCH_UI.map(([k, n, lo, hi, st]) => `<div class="pe" title="${{ tune: 'Tune every slice of this role, in semitones', bend: 'Start each hit this many semitones away and glide home over 70 ms (a pitch drop or rise)', drift: 'Random pitch per hit, up to this many semitones (repeatable with the seed). Bells are held to ±0.35 so they never form a melody' }[k]}. Drag, shift-drag for fine, double-click to reset."><div class="hd"><span class="lab">${n}</span><span class="pv" id="pv_${k}_${ROLES.indexOf(r)}"></span></div><input type="range" data-role="${r}" data-p="${k}" min="${lo}" max="${hi}" step="${st}" value="${P[k]}" data-def="0" aria-label="${r} ${n.toLowerCase()}"></div>`).join('')}<button class="snap ${P.snap ? 'on' : ''}" data-snap="${r}" title="Snap pitched slices to the nearest semitone (uses the pitch the analyser measured)">[Snap]</button></div></div>`; }).join('') + '<p id="poolnote">upright triangle = main sample, tilted = alternative · click = hear · right-click or hold = make it the main sample · drag TUNE / BEND / DRIFT, double-click to reset</p>';
+  $('pools').innerHTML = ROLES.map(r => { const pl = pool(r), P = pitchP[r]; return `<div class="pool" style="--c:${COLORS[r]}"><span class="mk"></span><span class="nm" title="${fitOn ? 'Fit to role: ' + ROLE_CHAIN[r].why + '. Level set to the spectral-slope target' + (pl[0].fit ? ' (' + pl[0].fit.target.toFixed(1) + ' dB RMS for the main slice' + (pl[0].fit.ceilingLimited ? ', held by the −1 dBFS ceiling' : '') + ')' : '') + ', compression ' + ROLE_CHAIN[r].comp[1] + ':1.' : 'Fit to role is off: raw slice, peak-normalised.'}">${r}</span><div class="chips">${pl.map((s, k) => `<button data-r="${r}" data-k="${k}" ${k === 0 ? 'aria-current="true"' : ''} title="${k === 0 ? 'Main sample · ' : 'Alternative, plays tilted ' + (tilt(k) > 0 ? '+' : '') + tilt(k) + '° · '}${s.name}${s.info ? ' · ' + s.info : ''}"><i class="tri" style="--r:${tilt(k)}deg"></i>${s.id}</button>`).join('')}</div>
+    <div class="pitch">${PITCH_UI.map(([k, n, lo, hi, st]) => `<div class="pe" title="${{ tune: 'Tune every slice of this role, in semitones', bend: 'Start each hit this many semitones away and glide home over 70 ms (a pitch drop or rise)', drift: 'Random pitch per hit, up to this many semitones (repeatable with the seed). Bells are held to ±0.35 so they never form a melody', rel: 'How long each hit sounds, 1 ms up to ${relMax(r)} s, ending with a 1.5 ms fade. It starts at the main slice\'s natural length. Longer plays on into the recording after the hit, or stretches a synth sound\'s decay' }[k]}. Drag, shift-drag for fine, double-click to reset."><div class="hd"><span class="lab">${n}</span><span class="pv" id="pv_${k}_${ROLES.indexOf(r)}"></span></div><input type="range" data-role="${r}" data-p="${k}" min="${lo}" max="${k === 'rel' ? relPos(relMax(r) * 1000) : hi}" step="${st}" value="${k === 'rel' ? relPos(P.relMs ?? natSec(pl[0], r) * 1000) : P[k]}" data-def="${k === 'rel' ? relPos(natSec(pl[0], r) * 1000) : PITCH_DEF[k]}" aria-label="${r} ${n.toLowerCase()}"></div>`).join('')}<button class="snap ${P.snap ? 'on' : ''}" data-snap="${r}" title="Snap pitched slices to the nearest semitone (uses the pitch the analyser measured)">[Snap]</button></div></div>`; }).join('') + '<p id="poolnote">upright triangle = main sample, tilted = alternative · click = hear · right-click or hold = make it the main sample · drag TUNE / BEND / DRIFT / RELEASE, double-click to reset</p>';
   $('pools').querySelectorAll('input[type=range]').forEach(el => {
     const r = el.dataset.role, k = el.dataset.p, fmt = PITCH_UI.find(x => x[0] === k)[5], out = $('pv_' + k + '_' + ROLES.indexOf(r));
-    const show = () => { pitchP[r][k] = +el.value; out.textContent = fmt(+el.value); fillBar(el, k !== 'drift'); };
-    el.oninput = () => { show(); save(); };
+    const show = () => {
+      if (k === 'rel') { const ms = posMs(+el.value), nat = natSec(pool(r)[0], r) * 1000; pitchP[r].relMs = Math.abs(ms - nat) / nat < 0.03 ? null : Math.round(ms * 10) / 10; out.textContent = fmtMs(pitchP[r].relMs ?? nat); }
+      else { pitchP[r][k] = +el.value; out.textContent = fmt(+el.value); }
+      fillBar(el, k === 'tune' || k === 'bend');
+    };
+    el.oninput = () => { show(); save(); if (k === 'rel' || k === 'tune') { restretchSynth(r); refreshTrails(); } };
     el.onchange = () => audition(pool(r)[0], r);
     encoder(el); show();
   });
 }
+let trailT = null;
+function refreshTrails() { clearTimeout(trailT); trailT = setTimeout(() => { if (shownBar >= 0) showBar(shownBar - eb0, false, frozenBar(shownBar)); else showBar(0); document.querySelectorAll('#pools input[data-p=rel]').forEach(el => { const r = el.dataset.role, sl = pool(r)[0], nat = natSec(sl, r) * 1000; el.value = relPos(pitchP[r].relMs ?? nat); el.dataset.def = relPos(nat); $('pv_rel_' + ROLES.indexOf(r)).textContent = fmtMs(pitchP[r].relMs ?? nat); fillBar(el, false); }); }, 60); }
+{ const el = $('span'), out = $('spanV'), show = () => { span = +el.value; out.textContent = span + ' dB'; fillBar(el, false); for (const K of [kit.synth, kit.rec]) if (K) for (const r of ROLES) for (const sl of K[r] || []) applySpan(sl, r); updateComps(); };
+  el.oninput = () => { show(); save(); }; encoder(el); show(); }
+$('fit').onclick = () => { fitOn = !fitOn; $('fit').classList.toggle('on', fitOn); $('fit').setAttribute('aria-pressed', fitOn); renderPools(); };
 $('pools').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (!b) return; const r = b.dataset.snap; pitchP[r].snap = !pitchP[r].snap; b.classList.toggle('on', pitchP[r].snap); save(); audition(pool(r)[0], r); });
 $('pools').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.k != null && !b.dataset.held) audition(pool(b.dataset.r)[+b.dataset.k], b.dataset.r); if (b) delete b.dataset.held; });
 // right-click (or long-press) a number: make that slice the main sample for its role
 function makePrimary(role, k) {
   const pl = pool(role); if (!pl || k <= 0 || k >= pl.length) return;
   const sl = pl.splice(k, 1)[0]; pl.unshift(sl);
-  renderPools(); updateSliceNames(); audition(sl, role);
+  renderPools(); updateSliceNames(); updateComps(); audition(sl, role);
   E.lanes.forEach((l, i) => { if (l.role === role && laneEls[i]) { const row = laneEls[i].row; row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } });
   const note = $('poolnote'); if (note) note.textContent = `${role}: slice ${sl.id} is now the main sample. It plays from the next hit.`;
 }
@@ -407,8 +575,8 @@ $('pools').addEventListener('contextmenu', e => { const b = e.target.closest('bu
 let pressT = null;
 $('pools').addEventListener('pointerdown', e => { const b = e.target.closest('button[data-k]'); if (!b || e.pointerType === 'mouse') return; pressT = setTimeout(() => { b.dataset.held = '1'; makePrimary(b.dataset.r, +b.dataset.k); }, 500); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('pools').addEventListener(t, () => clearTimeout(pressT)));
-$('useSynth').onclick = () => { kit.use = 'synth'; $('useSynth').classList.add('on'); $('useRec').classList.remove('on'); renderPools(); updateSliceNames(); };
-$('useRec').onclick = () => { if (!kit.rec) return; kit.use = 'rec'; $('useRec').classList.add('on'); $('useSynth').classList.remove('on'); renderPools(); updateSliceNames(); };
+$('useSynth').onclick = () => { setTimeout(updateComps); kit.use = 'synth'; $('useSynth').classList.add('on'); $('useRec').classList.remove('on'); renderPools(); updateSliceNames(); };
+$('useRec').onclick = () => { if (!kit.rec) return; setTimeout(updateComps); kit.use = 'rec'; $('useRec').classList.add('on'); $('useSynth').classList.remove('on'); renderPools(); updateSliceNames(); };
 const drop = $('drop');
 drop.onclick = () => $('file').click();
 drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
@@ -440,13 +608,14 @@ async function analyseFile(file) {
     if (d.type === 'done') {
       w.terminate(); const rec = {};
       for (const r of ROLES) rec[r] = (d.pools[r] || []).map((s, k) => {
-        const b = ctx.createBuffer(1, s.x.length, sr); b.copyToChannel(s.x, 0); normalize(b, ROLE_DB[r]);
-        return { id: k + 1, buf: b, name: `${fmtTime(s.at)} · ${Math.round(s.dur * 1000)} ms${s.closest ? ' (closest)' : ''}`, info: s.why + (s.f0 ? ' · ' + noteName(s.f0) : ''), f0: s.f0, delay: s.delay };
+        const b = ctx.createBuffer(1, s.x.length, sr); b.copyToChannel(s.x, 0); normalize(b, ROLE_DB[r], Math.round(s.nat * sr));
+        return { id: k + 1, buf: b, nat: s.nat, name: `${fmtTime(s.at)} · ${Math.round(s.dur * 1000)} ms${s.closest ? ' (closest)' : ''}`, info: s.why + (s.f0 ? ' · ' + noteName(s.f0) : ''), f0: s.f0, delay: s.delay };
       });
       kit.rec = rec; kit.lastEvents = d.evs; kit.use = 'rec'; $('useRec').disabled = false; $('useRec').classList.add('on'); $('useSynth').classList.remove('on');
       const c = d.counts, secs = ((performance.now() - t0) / 1000).toFixed(1);
       $('kitsum').textContent = `${file.name} · ${fmtTime(dur)} · ${d.total.toLocaleString()} sounds found in ${secs} s · ` + Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ') + '. Tone sounds are left out. Roles marked "closest" had no true match.';
       $('prog').style.display = 'none'; renderPools(); updateSliceNames();
+      fitPool(rec);
     }
   };
   w.postMessage({ x: mono, sr }, [mono.buffer]);
@@ -591,10 +760,9 @@ function analyserWorker() {
         }
         pools[r] = picked.map(v => {
           const st = Math.max(0, v.on - Math.floor(0.002 * sr)), len = Math.min(Math.floor((Math.min(v.dur + 0.03, MAXLEN[r])) * sr), x.length - st);
-          const s = x.slice(st, st + len), fade = Math.min(len, Math.floor(0.015 * sr));
-          for (let i = 0; i < fade; i++) s[len - 1 - i] *= i / fade;
+          const s = x.slice(st, st + Math.min(Math.floor((r === 'Texture' ? 10 : 3.5) * sr), x.length - st)); // source kept for long releases
           transfer.push(s.buffer);
-          return { x: s, at: v.on / sr, dur: len / sr, delay: v.delay, why: v.why, closest, f0: v.pitch >= 0.35 ? v.f0 : 0 };
+          return { x: s, nat: len / sr, at: v.on / sr, dur: len / sr, delay: v.delay, why: v.why, closest, f0: v.pitch >= 0.35 ? v.f0 : 0 };
         });
       }
       postMessage({ type: 'done', pools, counts, total: ev.length, evs: ev.map(v => [+(v.on / sr).toFixed(3), v.type]) }, transfer);
@@ -604,6 +772,7 @@ function analyserWorker() {
 
 // ---------------- boot ----------------
 restore();
+$('span').value = span; $('span').dispatchEvent(new Event('input'));
 fillPresetSelect(); buildMacros();
 $('seed').value = E.seed;
 loadPreset(presetIdx);
