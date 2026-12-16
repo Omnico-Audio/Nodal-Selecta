@@ -14,14 +14,24 @@
 - [ ] Snapshots with morph between them
 - [ ] Verify the cáscara and partido-alto grids and the citations flagged in the research reports
 
-## Phase 1: JUCE plugin (VST3, Apple Silicon first)
+## Phase 1: JUCE plugin (VST3, Apple Silicon first) — first build
 
-- Port `engine.js` to plain C++ (no JUCE dependency), with `tests/engine_check.js` as the reference: the C++ engine must render the same events for the same seed
-- Reuse from Pullup Selecta: host-synced sequencer timing (840 ticks per beat), the recording analyser (`Source/core`) and the sampler
-- Add the analyser outputs Nodal needs: per-slice pitch and perceived-onset delay
-- Matrix Pastel editor, aquamarine accent
-- Preset bank loaded from `presets/presets.json`
-- State saving, including the seed, captured bars, commits and kit choices
+- [x] `engine.js` ported to plain C++ (`Source/engine`); 9,984 of 9,984 test bars match the prototype (52 presets × 4 macro and seed settings × 48 bars, including Remix, Lock and fills)
+- [x] Host-synced timing at 840 ticks per beat, with an internal clock when the host is stopped
+- [x] Recording analyser from Pullup Selecta (`Source/chopper`) running on a background thread, with per-slice pitch and onset delay
+- [x] Sampler: 96 voices, choke, Bend glide, 1.5 ms end fade, per-role Fit to role filters, levels and compressors, Texture ducking, master compressor
+- [x] Freeze 1x/4x/16x that holds through preset changes, history hold and Commit
+- [x] Matrix Pastel editor: triangle grid with tilt by slice rank and sound-length trails, history strip, encoder macros, kit chips (click to hear, right-click to make main), Tune / Bend / Drift / Release / Snap
+- [x] Preset bank loaded from `presets/presets.json`
+- [x] State saving: parameters, recording path and analysis, slice order
+- [x] CI on macOS arm64 and Linux
+
+**Still to do in Phase 1**
+
+- [ ] Listen-through in a DAW (Ableton, Logic, Bitwig) and compare with the prototype by ear
+- [ ] Save captured bars, commits, locks and overrides with the session (they are live-only for now)
+- [ ] Notarised, signed macOS build
+- [ ] AU format
 
 ## Later
 

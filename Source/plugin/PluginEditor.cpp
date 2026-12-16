@@ -1,5 +1,699 @@
 #include "PluginEditor.h"
-NodalEditor::NodalEditor (NodalProcessor& p) : AudioProcessorEditor (p), proc (p) { setSize (1240, 860); startTimerHz (30); }
-NodalEditor::~NodalEditor() = default;
-void NodalEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff070807)); }
-void NodalEditor::resized() {}
+
+using namespace nodal;
+static juce::String U8 (const char* t) { return juce::String::fromUTF8 (t); }
+static const juce::String DOT = U8 (" \xc2\xb7 ");
+
+// Triangle tilt for a slice's rank in its pool: main slice upright, alternatives lean right/left by 14° steps
+static float tiltDeg (int k) { return k <= 0 ? 0.f : (float) ((k % 2 ? 1 : -1) * ((k + 1) / 2) * 14); }
+static juce::Path triangle (float cx, float cy, float d, float deg)
+{
+    juce::Path p;
+    p.addTriangle (cx, cy - d * 0.46f, cx + d * 0.48f, cy + d * 0.42f, cx - d * 0.48f, cy + d * 0.42f);
+    p.applyTransform (juce::AffineTransform::rotation (juce::degreesToRadians (deg), cx, cy));
+    return p;
+}
+static const char* kResName (int res)
+{
+    switch (res) { case 840: return "1/4"; case 420: return "1/8"; case 210: return "1/16"; case 105: return "1/32"; case 280: return "1/8T";
+                   case 140: return "1/16T"; case 168: return "1/16Q"; case 120: return "1/16S"; default: return ""; }
+}
+static juce::String fmtMs (double ms) { return ms < 1000 ? juce::String ((int) std::lround (ms)) + " ms" : juce::String (ms / 1000, ms < 9995 ? 2 : 1) + " s"; }
+
+//==============================================================================
+NodalLookAndFeel::NodalLookAndFeel()
+{
+    setDefaultSansSerifTypefaceName (NCol::mono());
+    setColour (juce::ResizableWindow::backgroundColourId, NCol::bg);
+    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff0d0e0b));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff15292d));
+    setColour (juce::PopupMenu::highlightedTextColourId, NCol::acc);
+    setColour (juce::PopupMenu::textColourId, NCol::ink);
+    setColour (juce::PopupMenu::headerTextColourId, NCol::mute);
+    setColour (juce::ComboBox::textColourId, NCol::ink);
+    setColour (juce::Label::textColourId, NCol::ink);
+    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xff111411));
+    setColour (juce::TooltipWindow::textColourId, NCol::ink);
+    setColour (juce::TooltipWindow::outlineColourId, NCol::beat);
+    setColour (juce::Slider::textBoxTextColourId, NCol::ink);
+    setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff0d0e0b));
+    setColour (juce::TextEditor::textColourId, NCol::ink);
+    setColour (juce::TextEditor::highlightColourId, juce::Colour (0xff15292d));
+    setColour (juce::CaretComponent::caretColourId, NCol::acc);
+}
+void NodalLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool, bool)
+{
+    if ((bool) b.getProperties()["chip"] && b.getToggleState()) { g.setColour (NCol::acc); g.fillRect (b.getLocalBounds().toFloat().reduced (1.f, 3.f)); }
+}
+void NodalLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bool down)
+{
+    const bool chip = b.getProperties()["chip"], bare = chip || (bool) b.getProperties()["bare"], on = b.getToggleState();
+    juce::Colour c = on ? (chip ? juce::Colours::black : NCol::acc) : ((bool) b.getProperties()["hi"] ? NCol::ink : NCol::mute);
+    if (over && ! on) c = NCol::ink;
+    if (down) c = NCol::acc;
+    if (! b.isEnabled()) c = NCol::mute.withAlpha (0.4f);
+    g.setColour (c);
+    g.setFont (NCol::font ((float) b.getProperties().getWithDefault ("size", 12.f)));
+    const auto t = b.getButtonText();
+    auto r = b.getLocalBounds();
+    if (chip && (int) b.getProperties().getWithDefault ("rank", -1) >= 0)
+    {   // slice number with its triangle at the tilt it plays at
+        const int rank = b.getProperties()["rank"];
+        g.fillPath (triangle ((float) r.getX() + 9.f, (float) r.getCentreY(), 7.f, tiltDeg (rank)));
+        r.removeFromLeft (14);
+        g.drawText (t, r, juce::Justification::centredLeft);
+        return;
+    }
+    g.drawFittedText (bare ? t : "[" + t + "]", r.reduced (1, 0), juce::Justification::centred, 1);
+}
+void NodalLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
+{
+    g.setColour (box.isMouseOver (true) ? NCol::ink : NCol::mute);
+    g.setFont (NCol::font (13.f));
+    g.drawText (U8 ("\xe2\x96\xbe"), w - 14, 0, 14, h, juce::Justification::centredRight);
+}
+void NodalLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& l)
+{
+    l.setBounds (0, 0, box.getWidth() - 16, box.getHeight());
+    l.setFont (NCol::font (13.f));
+    l.setColour (juce::Label::textColourId, NCol::ink);
+}
+juce::Label* NodalLookAndFeel::createSliderTextBox (juce::Slider& s)
+{
+    auto* l = LookAndFeel_V4::createSliderTextBox (s);
+    l->setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    l->setColour (juce::Label::backgroundColourId, juce::Colours::transparentBlack);
+    l->setColour (juce::Label::textColourId, NCol::ink);
+    l->setFont (NCol::font ((float) s.getProperties().getWithDefault ("size", 13.f)));
+    l->setJustificationType (juce::Justification::centredLeft);
+    return l;
+}
+
+//==============================================================================
+Encoder::Encoder (juce::RangedAudioParameter& p, juce::String l, bool bi, std::function<juce::String (float)> f, float r)
+    : param (p), attach (p, [this] (float) { repaint(); }), label (std::move (l)), bipolar (bi), fmt (std::move (f)), reset (r)
+{
+    attach.sendInitialUpdate();
+    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+}
+void Encoder::paint (juce::Graphics& g)
+{
+    const bool compact = small > 0;
+    auto b = getLocalBounds();
+    const float shown = displayValue ? displayValue() : param.convertFrom0to1 (param.getValue());
+    g.setFont (NCol::font (compact ? 10.f : 11.f));
+    g.setColour (NCol::mute);
+    g.drawText (label, b.removeFromTop (compact ? 14 : 18), juce::Justification::centredLeft);
+    g.setColour (compact ? NCol::ink2 : NCol::ink);
+    g.setFont (NCol::font (compact ? 11.f : 15.f));
+    g.drawText (fmt (param.convertFrom0to1 (param.getValue())), getLocalBounds().removeFromTop (compact ? 14 : 18), juce::Justification::centredRight);
+    const float th = compact ? 4.f : 6.f, y = (float) getHeight() - (compact ? 6.f : 8.f);
+    const auto tr = juce::Rectangle<float> (0, y - th / 2, (float) getWidth(), th);
+    g.setColour (NCol::track); g.fillRoundedRectangle (tr, th / 2);
+    const float pos = param.convertTo0to1 (shown) * (float) getWidth();
+    const float a = bipolar ? juce::jmin (pos, getWidth() * 0.5f) : 0.f, e = bipolar ? juce::jmax (pos, getWidth() * 0.5f) : pos;
+    g.setColour (NCol::acc); g.fillRoundedRectangle (juce::Rectangle<float> (a, tr.getY(), juce::jmax (0.f, e - a), th), th / 2);
+    g.setColour (dragging ? NCol::acc : NCol::ink);
+    g.fillRect (juce::Rectangle<float> (2.f, compact ? 10.f : 14.f).withCentre ({ juce::jlimit (1.f, getWidth() - 1.f, pos), tr.getCentreY() }));
+}
+void Encoder::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu()) return;
+    startNorm = param.convertTo0to1 (displayValue ? displayValue() : param.convertFrom0to1 (param.getValue()));
+    dragging = true; attach.beginGesture(); repaint();
+}
+void Encoder::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragging) return;
+    const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
+    const float n = juce::jlimit (0.f, 1.f, startNorm + d / 220.f * (e.mods.isShiftDown() ? 0.2f : 1.f));
+    attach.setValueAsPartOfGesture (param.convertFrom0to1 (n));
+}
+void Encoder::mouseUp (const juce::MouseEvent&) { if (dragging) { dragging = false; attach.endGesture(); repaint(); } }
+void Encoder::mouseDoubleClick (const juce::MouseEvent&) { attach.setValueAsCompleteGesture (reset); }
+void Encoder::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    const float n = juce::jlimit (0.f, 1.f, param.getValue() + (w.deltaY + w.deltaX) * 0.05f);
+    attach.setValueAsCompleteGesture (param.convertFrom0to1 (n));
+}
+
+//==============================================================================
+void GridView::paint (juce::Graphics& g)
+{
+    const int W = getWidth(), tx = labelW, tw = W - labelW;
+    g.setFont (NCol::font (10.f));
+    for (int i = 0; i < 16; ++i)
+    {
+        g.setColour (i % 4 ? NCol::mute : NCol::ink2);
+        g.drawText (juce::String (i + 1), juce::Rectangle<float> (tx + (i + 0.5f) / 16 * tw - 12, 0, 24, (float) rulerH), juce::Justification::centred);
+    }
+    const auto* hb = ed.heard;
+    if (! hb || ! hb->render || ! hb->lanes)
+    {
+        g.setColour (NCol::mute); g.setFont (NCol::font (12.f));
+        g.drawText ("Press [ PLAY ] or Space, or start your DAW's transport.", getLocalBounds().withTrimmedTop (rulerH), juce::Justification::centred);
+        return;
+    }
+    const auto& lanes = *hb->lanes;
+    const auto& R = *hb->render;
+    const bool live = ! hb->frozen || hb->preset == ed.snap.preset;
+    std::map<int, std::vector<const Event*>> evByLane;
+    for (auto& e : R.events) evByLane[e.lane].push_back (&e);
+    for (size_t i = 0; i < lanes.size() && i < R.cells.size(); ++i)
+    {
+        const auto& L = lanes[i]; const int role = (int) L.role;
+        const float y = (float) (rulerH + (int) i * rowH), cy = y + rowH * 0.5f;
+        const auto col = NCol::role (role);
+        // label column
+        g.setColour (col); g.fillRect (juce::Rectangle<float> (0, cy - 3, 6, 6));
+        g.setColour (i == 0 ? NCol::ink : NCol::ink2); g.setFont (NCol::font (13.f, i == 0));
+        g.drawText (roleName (L.role), 14, (int) y, 78, rowH, juce::Justification::centredLeft);
+        const auto& ids = ed.snap.poolIds[(size_t) role]; const auto& names = ed.snap.poolNames[(size_t) role];
+        g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+        if (! ids.empty()) g.drawText ("s" + juce::String (ids[0]) + DOT + U8 (names[0].c_str()), 92, (int) y, 82, rowH, juce::Justification::centredLeft, true);
+        const int spb = BAR / L.res;
+        g.drawText (juce::String (kResName (L.res)) + (L.len != spb ? U8 ("\xc2\xb7") + juce::String (L.len) : juce::String()), 176, (int) y, 44, rowH, juce::Justification::centredLeft);
+        static const char* btn[] = { "\xe2\x80\xb9", "\xe2\x80\xba", "L", "M", "S" };
+        for (int k = 0; k < 5; ++k)
+        {
+            bool on = false;
+            if (live && k == 2 && i < ed.snap.locks.size()) on = ed.snap.locks[i];
+            if (live && k == 3 && i < ed.snap.mutes.size()) on = ed.snap.mutes[i];
+            if (live && k == 4 && i < ed.snap.solos.size()) on = ed.snap.solos[i];
+            g.setColour (on ? NCol::acc : NCol::mute);
+            g.drawText (U8 (btn[k]), labelW - 82 + k * 16, (int) y, 14, rowH, juce::Justification::centred);
+        }
+        // steps
+        const auto& lc = R.cells[i];
+        const double heardSec = ed.heardSeconds (role), stepSec = L.res * 60.0 / juce::jmax (40.0, ed.snap.bpm) / TPB, ring = heardSec / stepSec;
+        std::map<int, const Event*> evAt; for (auto* e : evByLane[(int) i]) evAt[e->tick / L.res] = e;
+        const float stepW = (float) tw / lc.spb;
+        for (int j = 0; j < (int) lc.cells.size(); ++j)
+        {
+            const auto& c = lc.cells[(size_t) j];
+            const float x = tx + (j + 0.5f) * stepW;
+            if (c.hit)
+            {
+                auto it = evAt.find (j);
+                const double v = it != evAt.end() ? it->second->v : 0.7;
+                const int rank = it != evAt.end() ? ed.rankFor (*it->second, role) : 0;
+                const float d = (float) std::round (9 + 10 * v);
+                int nxt = (int) lc.cells.size(); for (int k = j + 1; k < (int) lc.cells.size(); ++k) if (lc.cells[(size_t) k].hit) { nxt = k; break; }
+                const double len = std::min ({ ring, (double) (nxt - j), lc.spb - j - 0.5 });
+                if (len > 0.6)
+                {   // dotted trail: how long the sound is heard
+                    const float t0 = x + d * 0.5f + 4.f, t1 = x + (float) len * stepW - d * 0.5f;
+                    for (float t = t0; t < t1; t += 5.f) { g.setColour (col.withAlpha (0.55f)); g.fillRect (juce::Rectangle<float> (t, cy - 1.f, 2.f, 2.f)); }
+                }
+                g.setColour (col.withAlpha (c.ghost ? 0.55f : 1.f));
+                g.fillPath (triangle (x, cy, d, tiltDeg (rank)));
+            }
+            else if (c.p > 0.02)
+            {
+                const float d = (float) std::round (3 + 5 * c.p);
+                g.setColour (col.withAlpha (0.38f)); g.fillPath (triangle (x, cy, d, 0));
+            }
+            else
+            {
+                g.setColour (((j * L.res) % 840) == 0 ? NCol::beat : NCol::faint);
+                g.fillRect (juce::Rectangle<float> (3, 3).withCentre ({ x, cy }));
+            }
+        }
+    }
+    if (ed.snap.playing)
+    {
+        g.setColour (NCol::acc);
+        g.fillRect (juce::Rectangle<float> ((float) tx + (float) ed.barFrac * tw, 2.f, 1.f, (float) getHeight() - 2));
+    }
+    if (ed.snap.waiting)
+    {
+        g.setColour (NCol::bg.withAlpha (0.45f)); g.fillRect (getLocalBounds().withTrimmedLeft (labelW));
+    }
+}
+void GridView::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.x < labelW - 82 || e.x >= labelW - 2 || e.y < rulerH) return;
+    const int lane = (e.y - rulerH) / rowH, k = (e.x - (labelW - 82)) / 16;
+    if (k >= 0 && k < 5) ed.laneButton (lane, k);
+}
+
+//==============================================================================
+void HistoryView::paint (juce::Graphics& g)
+{
+    g.setColour (NCol::track); g.fillRect (getLocalBounds());
+    const int n = 32; const float cw = getWidth() / (float) n, H = (float) getHeight();
+    const auto& bars = ed.snap.bars;
+    const int count = (int) std::min<size_t> (bars.size(), (size_t) n), first = (int) bars.size() - count;
+    for (int k = 0; k < count; ++k)
+    {
+        const auto& b = bars[(size_t) (first + k)];
+        const float x = (n - count + k) * cw;
+        if (selFrom >= 0 && b.transportBar >= selFrom && b.transportBar <= selTo) { g.setColour (NCol::acc.withAlpha (0.18f)); g.fillRect (x + 1, 2.f, cw - 2, H - 4); }
+        if (ed.heard && b.transportBar == ed.heard->transportBar) { g.setColour (NCol::acc); g.drawRect (x + 1, 2.f, cw - 2, H - 4, 1.f); }
+        if (! b.render || ! b.lanes) continue;
+        const float nl = (float) juce::jmax<size_t> (1, b.lanes->size());
+        for (auto& e : b.render->events)
+        {
+            if (e.lane >= (int) b.lanes->size()) continue;
+            g.setColour (NCol::role ((int) (*b.lanes)[(size_t) e.lane].role).withAlpha ((float) (0.35 + 0.65 * e.v)));
+            g.fillRect (x + 2 + (e.tick / (float) BAR) * (cw - 4), 6 + (e.lane / nl) * (H - 12), juce::jmax (1.5f, cw / 18), juce::jmax (2.f, (H - 12) / nl - 2));
+        }
+    }
+    g.setColour (NCol::beat);
+    for (int k = 1; k < n; ++k) g.fillRect (k * cw, 4.f, 1.f, H - 8);
+}
+void HistoryView::mouseDown (const juce::MouseEvent& e)
+{
+    const int n = 32; const auto& bars = ed.snap.bars;
+    const int count = (int) std::min<size_t> (bars.size(), (size_t) n), first = (int) bars.size() - count;
+    const int k = (int) (e.x / (getWidth() / (float) n)) - (n - count);
+    if (k < 0 || k >= count) return;
+    const auto tb = bars[(size_t) (first + k)].transportBar;
+    if (e.mods.isShiftDown() && selFrom >= 0) { selFrom = std::min (selFrom, tb); selTo = std::max (selTo, tb); }
+    else selFrom = selTo = tb;
+    ed.holdHistory (selFrom, selTo);
+    repaint();
+}
+
+//==============================================================================
+void NodalEditor::styleBig (juce::Slider& s, float size)
+{
+    s.setSliderStyle (juce::Slider::LinearBar);
+    s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 90, 28);
+    s.getProperties().set ("size", size);
+    s.setColour (juce::Slider::trackColourId, juce::Colours::transparentBlack);
+    s.setColour (juce::Slider::backgroundColourId, juce::Colours::transparentBlack);
+    s.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    s.setMouseDragSensitivity (300);
+}
+
+NodalEditor::NodalEditor (NodalProcessor& p) : AudioProcessorEditor (p), proc (p)
+{
+    setLookAndFeel (&lnf);
+    auto& s = proc.apvts;
+    for (auto* b : { &playB, &prevB, &nextB, &lockSeedB, &freezeB, &shuffleB, &remixB, &randomB, &fillB, &tempB, &releaseB, &commitB, &synthB, &recB, &fitB, &loadB }) addAndMakeVisible (*b);
+    for (auto* b : { &shuffleB, &remixB, &fillB, &commitB, &loadB }) b->getProperties().set ("hi", true);
+    playB.getProperties().set ("hi", true); playB.getProperties().set ("size", 13.f);
+    playB.onClick = [this] { setParam ("play", param ("play") > 0.5f ? 0.f : 1.f); };
+    prevB.onClick = [this] { stepPreset (-1); };
+    nextB.onClick = [this] { stepPreset (1); };
+    lockSeedB.onClick = [this] { seedLocked = ! seedLocked; lockSeedB.setToggleState (seedLocked, juce::dontSendNotification); };
+    freezeB.onClick = [this] { setParam ("freeze", param ("freeze") > 0.5f ? 0.f : 1.f); };
+    const char* fl[] = { "1x", "4x", "16x" };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& b = flen[(size_t) i]; b.setButtonText (fl[i]); b.getProperties().set ("chip", true); addAndMakeVisible (b);
+        b.onClick = [this, i] { setParam ("freezeLen", (float) i); };
+    }
+    shuffleB.onClick = [this] { proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); }); };
+    remixB.onClick = [this] { const int r = juce::Random::getSystemRandom().nextInt (1000000); proc.post ([r] (Player& pl) { pl.engine.forced.push_back ({ pl.nextEngineBar(), r }); pl.invalidateFuture (true); }); };
+    randomB.onClick = [this] {
+        if (! seedLocked) setParam ("seed", (float) juce::Random::getSystemRandom().nextInt (1000000));
+        else proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); });
+    };
+    fillB.onClick = [this] { proc.post ([] (Player& pl) { pl.engine.fillBar = pl.nextEngineBar(); pl.invalidateFuture (false); }); };
+    tempB.onStateChange = [this] {
+        const bool down = tempB.isDown();
+        if (down == temp.on) return;
+        temp.on = down;
+        if (down) { temp.memory = param ("memory"); temp.mutation = param ("mutation"); setParam ("memory", -1); setParam ("mutation", 1);
+                    proc.post ([] (Player& pl) { pl.engine.salt += 7777; pl.invalidateFuture (true); }); }
+        else { setParam ("memory", temp.memory); setParam ("mutation", temp.mutation);
+               proc.post ([] (Player& pl) { pl.engine.salt -= 7777; pl.invalidateFuture (true); }); }
+    };
+    releaseB.onClick = [this] {
+        history.selFrom = history.selTo = -1;
+        if (param ("freeze") > 0.5f) setParam ("freeze", 0);
+        proc.post ([] (Player& pl) { pl.hold ({}); });
+        showHint ("Released: the live pattern returns at the next bar.");
+    };
+    commitB.onClick = [this] {
+        if (history.selFrom < 0 || history.selFrom != history.selTo) return;
+        const nodal::PlayedBar* pb = nullptr;
+        for (auto& b : snap.bars) if (b.transportBar == history.selFrom && b.preset == snap.preset) pb = &b;
+        if (! pb || ! pb->render || ! pb->lanes) return;
+        auto bar = *pb;
+        proc.post ([bar] (Player& pl) {
+            const int at = pl.nextEngineBar();
+            const auto& lanes = *bar.lanes;
+            for (size_t i = 0; i < lanes.size(); ++i)
+            {
+                const auto& L = lanes[i]; const int spb = BAR / L.res;
+                if (L.len != spb || ! (L.g.t == "pat" || L.g.t == "prob" || L.g.t == "metric")) continue;
+                Override o; o.bar = at; o.lane = (int) i; o.pp.assign ((size_t) spb, 0); o.gf.assign ((size_t) spb, 0);
+                for (auto& e : bar.render->events) if (e.lane == (int) i) { const int st = e.tick / L.res; o.pp[(size_t) st] = 1; o.gf[(size_t) st] = e.v < 0.4 ? 1 : 0; }
+                pl.engine.overrides.push_back (o);
+            }
+            pl.hold ({}); pl.invalidateFuture (true);
+        });
+        history.selFrom = history.selTo = -1;
+        showHint ("Committed: that bar is now the anchor, and mutation continues from it.");
+    };
+    synthB.onClick = [this] { setParam ("kitRec", 0); };
+    recB.onClick = [this] { setParam ("kitRec", 1); };
+    fitB.onClick = [this] { setParam ("fit", param ("fit") > 0.5f ? 0.f : 1.f); };
+    loadB.onClick = [this] {
+        chooser = std::make_unique<juce::FileChooser> ("Choose a long recording", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) {
+            if (c.getResult().existsAsFile()) proc.loadRecording (c.getResult());
+        });
+    };
+    fitB.setTooltip ("Filters each role toward its sound, sets levels to the spectral-slope targets with a -1 dBFS ceiling, and adds role-tuned compression.");
+    tempB.setTooltip ("Hold to hear a fresh take; let go to return");
+    remixB.setTooltip ("Mutate every free lane at the next bar");
+
+    addAndMakeVisible (presetBox);
+    buildPresetMenu();
+    presetBox.onChange = [this] { const int id = presetBox.getSelectedId(); if (id > 0) setParam ("preset", (float) (id - 1)); };
+
+    styleBig (tempo, 22.f); addAndMakeVisible (tempo);
+    tempoA = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, "tempo", tempo);
+    styleBig (seed, 13.f); addAndMakeVisible (seed);
+    seedA = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, "seed", seed);
+
+    struct M { const char* id; const char* label; bool bi; };
+    const M ms[] = { { "density", "DENSITY", false }, { "complexity", "COMPLEXITY", false }, { "mutation", "MUTATION", false }, { "memory", "MEMORY", true },
+                     { "variety", "VARIETY", false }, { "dynamics", "DYNAMICS", false }, { "feel", "FEEL", false }, { "ornament", "ORNAMENT", false }, { "texture", "TEXTURE", false } };
+    const Macros start;
+    const float resets[] = { (float) start.density, (float) start.complexity, (float) start.mutation, (float) start.memory, (float) start.variety,
+                             (float) start.dynamics, (float) start.feel, (float) start.ornament, (float) start.texture };
+    for (int i = 0; i < 9; ++i)
+    {
+        const bool mem = std::string (ms[i].id) == "memory";
+        auto fmt = mem ? std::function<juce::String (float)> ([] (float v) { return std::abs (v) < 0.08f ? juce::String ("LOCKED") : v < 0 ? juce::String ((int) std::lround ((1 + v) * 100)) + "%" : "SHUF " + juce::String ((int) std::lround (v * 100)); })
+                       : std::function<juce::String (float)> ([] (float v) { return juce::String ((int) std::lround (v * 100)) + "%"; });
+        auto e = std::make_unique<Encoder> (*s.getParameter (ms[i].id), ms[i].label, ms[i].bi, fmt, resets[i]);
+        addAndMakeVisible (*e); macros.push_back (std::move (e));
+    }
+    auto sw = std::make_unique<Encoder> (*s.getParameter ("swing"), "SWING", false, [] (float v) { return juce::String ((int) v) + "%"; }, 54.f);
+    addAndMakeVisible (*sw); macros.push_back (std::move (sw));   // index 9: swing, in the top bar
+    memLen.addItemList ({ "[loop 1]", "[loop 2]", "[loop 3]", "[loop 4]", "[loop 5]", "[loop 7]", "[loop 8]" }, 1);
+    addAndMakeVisible (memLen);
+    memLenA = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (s, "memLen", memLen);
+
+    spanEnc = std::make_unique<Encoder> (*s.getParameter ("span"), "SPAN", false, [] (float v) { return juce::String ((int) v) + " dB"; }, 24.f);
+    spanEnc->small = 1; addAndMakeVisible (*spanEnc);
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const juce::String k = NodalProcessor::roleKey (r);
+        auto add = [&] (const juce::String& id, const char* lab, bool bi, std::function<juce::String (float)> f, float rs) {
+            auto e = std::make_unique<Encoder> (*s.getParameter (id), lab, bi, f, rs); e->small = 1; addAndMakeVisible (*e); kitEnc.push_back (std::move (e)); return kitEnc.back().get(); };
+        add ("tune_" + k, "TUNE", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " st"; }, 0);
+        add ("bend_" + k, "BEND", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String ((int) v) + " st"; }, 0);
+        add ("drift_" + k, "DRIFT", false, [] (float v) { return U8 ("\xc2\xb1") + juce::String (v, 1); }, 0);
+        auto* rel = add ("rel_" + k, "RELEASE", false, [this, r] (float v) { return fmtMs (v > 0 ? v : heardSeconds (r) * 1000); }, 0);
+        rel->displayValue = [this, r] { const float v = param ("rel_" + NodalProcessor::roleKey (r)); return v > 0 ? v : (float) (heardSeconds (r) * 1000); };
+        auto& sb = snapB[(size_t) r]; sb.setButtonText ("Snap"); addAndMakeVisible (sb);
+        sb.setTooltip ("Snap pitched slices to the nearest semitone (uses the pitch the analyser measured)");
+        sb.onClick = [this, k] { setParam ("snap_" + k, param ("snap_" + k) > 0.5f ? 0.f : 1.f); };
+    }
+    addAndMakeVisible (grid);
+    addAndMakeVisible (history);
+    setWantsKeyboardFocus (true);
+    setResizable (true, false);
+    setResizeLimits (1100, 1010, 1800, 1010);
+    setSize (1240, 1010);
+    timerCallback();
+    startTimerHz (30);
+}
+NodalEditor::~NodalEditor() { stopTimer(); setLookAndFeel (nullptr); }
+
+void NodalEditor::setParam (const juce::String& id, float v)
+{
+    if (auto* p = proc.apvts.getParameter (id)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); }
+}
+void NodalEditor::buildPresetMenu()
+{
+    presetBox.clear (juce::dontSendNotification);
+    juce::String bank;
+    for (size_t i = 0; i < proc.presets().size(); ++i)
+    {
+        const auto& p = proc.presets()[i];
+        if (U8 (p.bank.c_str()) != bank) { bank = U8 (p.bank.c_str()); presetBox.addSectionHeading (bank); }
+        presetBox.addItem (U8 (p.name.c_str()), (int) i + 1);
+    }
+}
+void NodalEditor::stepPreset (int d)
+{
+    const int n = (int) proc.presets().size(), cur = snap.pending >= 0 ? snap.pending : (int) param ("preset");
+    setParam ("preset", (float) (((cur + d) % n + n) % n));
+}
+double NodalEditor::heardSeconds (int r) const
+{
+    const auto k = NodalProcessor::roleKey (r);
+    const double rate = std::pow (2.0, param ("tune_" + k) / 12), ms = param ("rel_" + k);
+    if (ms <= 0) return snap.mainSeconds[(size_t) r] / rate;
+    return std::min (ms / 1000, relMaxSeconds ((Role) r));
+}
+int NodalEditor::rankFor (const Event& e, int role) const
+{
+    const int n = juce::jmax (1, (int) snap.poolIds[(size_t) role].size());
+    int k = std::min (e.sel, n - 1);
+    if (e.pitch && snap.useRec && snap.recReady) k = std::min (std::abs (e.pitch) % n, n - 1);
+    return k;
+}
+void NodalEditor::laneButton (int lane, int which)
+{
+    if (snap.waiting || ! heard || ! heard->lanes || lane >= (int) heard->lanes->size()) return;
+    const int role = (int) (*heard->lanes)[(size_t) lane].role;
+    if (which <= 1)
+    {
+        const bool next = which == 1;
+        proc.post ([role, next] (Player& pl) {
+            auto& P = pl.pool ((Role) role); if (P.size() < 2) return;
+            if (next) std::rotate (P.begin(), P.begin() + 1, P.end()); else std::rotate (P.rbegin(), P.rbegin() + 1, P.rend());
+            pl.spanChanged(); pl.audition ((Role) role, 0);
+        });
+    }
+    else if (which == 2)
+        proc.post ([lane] (Player& pl) {
+            auto& E = pl.engine;
+            if (E.locks.count (lane)) E.locks.erase (lane);
+            else { const int b = pl.nextEngineBar(); LockState lk; lk.bar = b; lk.st = E.state (std::max (0, b - 1)).lanes[(size_t) lane]; E.locks[lane] = lk; }
+            pl.invalidateFuture (true);
+        });
+    else
+        proc.post ([lane, which] (Player& pl) {
+            auto& v = which == 3 ? pl.mutes : pl.solos;
+            if (lane < (int) v.size()) v[(size_t) lane] = ! v[(size_t) lane];
+        });
+}
+void NodalEditor::holdHistory (int64_t from, int64_t to)
+{
+    std::vector<PlayedBar> bars;
+    for (auto& b : snap.bars) if (b.transportBar >= from && b.transportBar <= to && b.preset == snap.preset && b.render) bars.push_back (b);
+    if (bars.empty()) return;
+    if (param ("freeze") > 0.5f) setParam ("freeze", 0);
+    proc.post ([bars] (Player& pl) { pl.hold (bars); });
+    showHint ("Holding " + juce::String ((int) bars.size()) + " bar" + (bars.size() > 1 ? "s" : "") + " on loop from the next bar." + (bars.size() == 1 ? " [Commit] makes it the new anchor." : ""));
+}
+void NodalEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    dragOver = false;
+    for (auto& f : files) if (juce::File (f).existsAsFile()) { proc.loadRecording (juce::File (f)); break; }
+    repaint();
+}
+bool NodalEditor::keyPressed (const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress::spaceKey) { playB.triggerClick(); return true; }
+    if (k == juce::KeyPress::leftKey) { stepPreset (-1); return true; }
+    if (k == juce::KeyPress::rightKey) { stepPreset (1); return true; }
+    if (k.getTextCharacter() == 'f' || k.getTextCharacter() == 'F') { freezeB.triggerClick(); return true; }
+    return false;
+}
+
+void NodalEditor::rebuildChips()
+{
+    for (auto& c : chips) removeChildComponent (c.get());
+    chips.clear();
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const auto& ids = snap.poolIds[(size_t) r];
+        for (size_t k = 0; k < ids.size(); ++k)
+        {
+            auto b = std::make_unique<juce::TextButton> (juce::String (ids[k]));
+            b->getProperties().set ("chip", true); b->getProperties().set ("rank", (int) k); b->getProperties().set ("role", r);
+            b->setToggleState (k == 0, juce::dontSendNotification);
+            b->setTooltip ((k == 0 ? juce::String ("Main sample") : "Alternative, plays tilted " + juce::String (tiltDeg ((int) k), 0) + U8 ("\xc2\xb0")) + DOT + U8 (snap.poolNames[(size_t) r][k].c_str())
+                           + ". Click to hear, right-click to make it the main sample.");
+            const int role = r, rank = (int) k;
+            b->onClick = [this, role, rank, btn = b.get()] {
+                if (btn->getProperties()["right"]) { btn->getProperties().set ("right", false); return; }
+                proc.post ([role, rank] (Player& pl) { pl.audition ((Role) role, rank); });
+            };
+            b->addMouseListener (this, false);
+            addAndMakeVisible (*b);
+            chips.push_back (std::move (b));
+        }
+    }
+    resized();
+}
+
+void NodalEditor::timerCallback()
+{
+    snap = proc.snapshot();
+    heard = nullptr;
+    if (! snap.bars.empty())
+    {
+        const int64_t tb = (int64_t) std::floor (snap.ppq / 4 + 1e-9);
+        for (auto& b : snap.bars) if (b.transportBar == tb) heard = &b;
+        if (! heard) heard = &snap.bars.back();
+        barFrac = juce::jlimit (0.0, 1.0, snap.ppq / 4 - (double) tb);
+    }
+    const bool playing = param ("play") > 0.5f;
+    playB.setButtonText (snap.playing && ! playing ? " HOST " : playing ? " STOP " : " PLAY ");
+    playB.setToggleState (snap.playing, juce::dontSendNotification);
+    freezeB.setToggleState (snap.frozen && param ("freeze") > 0.5f, juce::dontSendNotification);
+    for (int i = 0; i < 3; ++i) flen[(size_t) i].setToggleState ((int) param ("freezeLen") == i, juce::dontSendNotification);
+    fitB.setToggleState (param ("fit") > 0.5f, juce::dontSendNotification);
+    synthB.setToggleState (! snap.useRec || ! snap.recReady, juce::dontSendNotification);
+    recB.setToggleState (snap.useRec && snap.recReady, juce::dontSendNotification);
+    recB.setEnabled (snap.recReady);
+    for (int r = 0; r < numRoles; ++r) snapB[(size_t) r].setToggleState (param ("snap_" + NodalProcessor::roleKey (r)) > 0.5f, juce::dontSendNotification);
+    const int shown = snap.pending >= 0 ? snap.pending : (int) param ("preset");
+    if (shown != lastPreset) { lastPreset = shown; presetBox.setSelectedId (shown + 1, juce::dontSendNotification); history.selFrom = history.selTo = -1; }
+    bool idsChanged = snap.useRec != lastRec;
+    for (int r = 0; r < numRoles; ++r) idsChanged |= snap.poolIds[(size_t) r] != lastIds[(size_t) r];
+    if (idsChanged) { lastIds = snap.poolIds; lastRec = snap.useRec; rebuildChips(); }
+    commitB.setEnabled (history.selFrom >= 0 && history.selFrom == history.selTo);
+    releaseB.setEnabled (history.selFrom >= 0 || snap.frozen);
+    repaint();
+}
+
+juce::String NodalEditor::statusText() const
+{
+    if (! heard || ! snap.playing) return "Press [ PLAY ] or Space. Arrow keys change preset, F freezes.";
+    juce::String s = "BAR " + juce::String (heard->engineBar + 1);
+    const int every = juce::jmax (1, snap.every), toNext = every - (heard->engineBar % every);
+    s << "    " << (snap.frozen ? juce::String ("MUTATION paused") : "MUTATION IN " + juce::String (toNext));
+    if (heard->render) s << "    SYNC " << juce::String (heard->render->sync, 2) << (heard->render->sync <= 0.25 ? " minimal" : heard->render->sync <= 0.45 ? " groove" : " high")
+                         << "    HITS " << heard->render->onsets;
+    if (snap.frozen) s << "    FROZEN";
+    if (snap.waiting && snap.preset < (int) proc.presets().size()) s << DOT << "next: " << U8 (proc.presets()[(size_t) snap.preset].name.c_str()) << " when Freeze is off";
+    else if (snap.pending >= 0 && snap.pending < (int) proc.presets().size()) s << DOT << "next bar: " << U8 (proc.presets()[(size_t) snap.pending].name.c_str());
+    if (heard->note.size() && ! snap.frozen) s << "    changed: " << U8 (heard->note.c_str());
+    return s;
+}
+
+void NodalEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (NCol::bg);
+    const int X = 34;
+    g.setColour (NCol::ink); g.setFont (NCol::font (15.f, true));
+    g.drawText ("NODAL_SELECTA", X, 22, 160, 32, juce::Justification::centredLeft);
+    g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+    g.drawText (juce::String (JucePlugin_VersionString).upToLastOccurrenceOf (".", false, false), X + 132, 22, 40, 32, juce::Justification::centredLeft);
+    g.drawText ("BPM", tempo.getRight() + 2, 22, 30, 32, juce::Justification::centredLeft);
+    g.drawText ("SEED", seed.getX() - 40, 22, 38, 32, juce::Justification::centredRight);
+    // preset family line
+    if (shownPresetValid())
+    {
+        const auto& p = proc.presets()[(size_t) (snap.pending >= 0 ? snap.pending : juce::jlimit (0, (int) proc.presets().size() - 1, (int) param ("preset")))];
+        g.drawText (U8 (p.bank.c_str()) + DOT + U8 (p.family.c_str()) + DOT + "mutates every " + juce::String (p.every) + " bar" + (p.every > 1 ? "s" : "") + " at " + juce::String ((int) std::lround (p.mut * 100)) + "%",
+                    nextB.getRight() + 14, 56, shuffleB.getX() - nextB.getRight() - 24, 32, juce::Justification::centredLeft, true);
+    }
+    g.setFont (NCol::font (11.f)); g.setColour (NCol::mute);
+    g.drawFittedText (statusText(), statusArea, juce::Justification::centredLeft, 1);
+    g.drawText (U8 ("triangle size = velocity \xc2\xb7 upright = main slice, tilted = alternative \xc2\xb7 faint = chance it plays \xc2\xb7 dotted trail = sound length"),
+                X, grid.getBottom() + 4, getWidth() - 2 * X, 18, juce::Justification::centredLeft);
+    g.drawText (U8 ("HISTORY \xc2\xb7 LAST 32 BARS"), X, history.getY() - 26, 300, 24, juce::Justification::centredLeft);
+    g.drawText (hint.isNotEmpty() ? hint : U8 ("Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it."), X, history.getBottom() + 4, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
+    // macros
+    g.setColour (NCol::faint); g.fillRect (X, macroArea.getY() - 12, getWidth() - 2 * X, 1);
+    g.setColour (NCol::mute); g.drawText (U8 ("fresh \xc2\xb7 lock \xc2\xb7 shuf"), macros[3]->getX(), macros[3]->getBottom() + 2, 160, 16, juce::Justification::centredLeft);
+    // kit
+    g.setColour (NCol::faint); g.fillRect (X, kitArea.getY() - 10, getWidth() - 2 * X, 1);
+    g.setColour (NCol::mute); g.drawText ("KIT", X, kitArea.getY(), 40, 28, juce::Justification::centredLeft);
+    g.setColour (dragOver ? NCol::acc : NCol::beat);
+    const float dash[] = { 4.f, 3.f };
+    juce::Path pth; pth.addRectangle (dropArea.toFloat()); juce::Path dashed; juce::PathStrokeType (1.f).createDashedStroke (dashed, pth, dash, 2); g.fillPath (dashed);
+    g.setColour (NCol::ink); g.setFont (NCol::font (12.f));
+    g.drawText ("[+] Drop a long recording", dropArea.reduced (14, 0), juce::Justification::centredLeft);
+    g.setColour (NCol::mute);
+    g.drawText (U8 ("\xc2\xb7 WAV, AIFF, FLAC, MP3 or OGG up to about 30 minutes, or use Load recording"), dropArea.reduced (14, 0).withTrimmedLeft (200), juce::Justification::centredLeft, true);
+    const auto status = proc.recordingStatus(); const float prog = proc.recordingProgress();
+    g.setFont (NCol::font (11.f));
+    g.drawFittedText (status.isNotEmpty() ? status : juce::String ("Synth kit: 6 variations per role, so Variety is audible before you load anything."),
+                      X, dropArea.getBottom() + 4, getWidth() - 2 * X, 18, juce::Justification::centredLeft, 1);
+    if (prog > 0 && prog < 1) { g.setColour (NCol::track); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, dropArea.getWidth(), 2); g.setColour (NCol::acc); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, (int) (dropArea.getWidth() * prog), 2); }
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const int y = poolsArea.getY() + r * 34;
+        g.setColour (NCol::role (r)); g.fillRect (X, y + 14, 6, 6);
+        g.setColour (NCol::ink2); g.setFont (NCol::font (13.f));
+        g.drawText (roleName ((Role) r), X + 14, y, 80, 34, juce::Justification::centredLeft);
+    }
+    g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+    g.drawText (U8 ("upright triangle = main sample, tilted = alternative \xc2\xb7 click = hear \xc2\xb7 right-click = make it the main sample \xc2\xb7 drag the encoders, double-click to reset"),
+                X, poolsArea.getBottom() + 2, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
+}
+
+void NodalEditor::resized()
+{
+    const int X = 34, W = getWidth() - 2 * X;
+    int x = X + 180;
+    playB.setBounds (x, 22, 82, 32); x += 92;
+    tempo.setBounds (x, 22, 58, 32); x += 96;
+    macros[9]->setBounds (x, 22, 140, 32);
+    auto top = juce::Rectangle<int> (X, 22, W, 32);
+    flen[2].setBounds (top.removeFromRight (34)); flen[1].setBounds (top.removeFromRight (28)); flen[0].setBounds (top.removeFromRight (28));
+    freezeB.setBounds (top.removeFromRight (76)); top.removeFromRight (10);
+    lockSeedB.setBounds (top.removeFromRight (96)); top.removeFromRight (6);
+    seed.setBounds (top.removeFromRight (78));
+    auto row2 = juce::Rectangle<int> (X, 56, W, 32);
+    prevB.setBounds (row2.removeFromLeft (28)); presetBox.setBounds (row2.removeFromLeft (250)); nextB.setBounds (row2.removeFromLeft (28));
+    tempB.setBounds (row2.removeFromRight (106)); fillB.setBounds (row2.removeFromRight (56)); randomB.setBounds (row2.removeFromRight (76));
+    remixB.setBounds (row2.removeFromRight (66)); shuffleB.setBounds (row2.removeFromRight (82));
+    statusArea = { X, 92, W, 18 };
+    grid.setBounds (X, 116, W, GridView::rulerH + 6 * GridView::rowH + 4);
+    history.setBounds (X, grid.getBottom() + 46, W - 180, 56);
+    releaseB.setBounds (history.getRight() + 20, history.getY() - 28, 76, 26); commitB.setBounds (releaseB.getRight() + 4, history.getY() - 28, 76, 26);
+    macroArea = { X, history.getBottom() + 40, W, 120 };
+    const int gap = 28;
+    for (int rowI = 0; rowI < 2; ++rowI)
+    {
+        const int n = rowI == 0 ? 5 : 4, w = (W - gap * (n - 1)) / n, y = macroArea.getY() + rowI * 58;
+        for (int k = 0; k < n; ++k) macros[(size_t) (rowI == 0 ? k : 5 + k)]->setBounds (X + k * (w + gap), y, w, 34);
+    }
+    memLen.setBounds (macros[3]->getRight() - 84, macros[3]->getBottom() + 1, 84, 18);
+    kitArea = { X, macroArea.getBottom() + 12, W, 28 };
+    auto kh = kitArea.withTrimmedLeft (50);
+    synthB.setBounds (kh.removeFromLeft (100)); recB.setBounds (kh.removeFromLeft (140)); loadB.setBounds (kh.removeFromLeft (150));
+    spanEnc->setBounds (kh.removeFromRight (160).withHeight (28)); kh.removeFromRight (16); fitB.setBounds (kh.removeFromRight (110));
+    dropArea = { X, kitArea.getBottom() + 6, W, 30 };
+    poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * 34 };
+    const int chipsX = X + 100, encX = X + 100 + (W - 100) * 2 / 5, encW = (getWidth() - X - encX - 70 - 3 * 14) / 4;
+    std::array<int, numRoles> perRole {};
+    for (auto& c : chips)
+    {
+        int role = 0, seen = 0;
+        for (int r = 0; r < numRoles; ++r) { const int n = (int) snap.poolIds[(size_t) r].size(); if (&c - &chips[0] < seen + n) { role = r; break; } seen += n; }
+        const int k = perRole[(size_t) role]++;
+        c->setBounds (chipsX + k * 34, poolsArea.getY() + role * 34 + 4, 32, 26);
+    }
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const int y = poolsArea.getY() + r * 34 + 3;
+        for (int k = 0; k < 4; ++k) kitEnc[(size_t) (r * 4 + k)]->setBounds (encX + k * (encW + 14), y, encW, 28);
+        snapB[(size_t) r].setBounds (getWidth() - X - 62, y, 62, 28);
+    }
+}
+
+void NodalEditor::mouseDown (const juce::MouseEvent& e)
+{
+    // right-click (or ctrl-click) a slice number: make it the main sample for its role
+    auto* b = dynamic_cast<juce::TextButton*> (e.eventComponent);
+    if (! b || ! (bool) b->getProperties()["chip"] || ! e.mods.isPopupMenu()) return;
+    b->getProperties().set ("right", true);
+    const int role = b->getProperties()["role"], rank = b->getProperties()["rank"];
+    if (rank <= 0) return;
+    proc.post ([role, rank] (Player& pl) {
+        auto& P = pl.pool ((Role) role); if (rank >= (int) P.size()) return;
+        auto sl = P[(size_t) rank]; P.erase (P.begin() + rank); P.insert (P.begin(), sl);
+        pl.spanChanged(); pl.audition ((Role) role, 0);
+    });
+    showHint (juce::String (roleName ((Role) role)) + ": slice " + b->getButtonText() + " is now the main sample. It plays from the next hit.");
+}
+
+bool NodalEditor::shownPresetValid() const { return ! proc.presets().empty(); }

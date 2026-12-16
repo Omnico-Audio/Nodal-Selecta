@@ -1,16 +1,139 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 
-class NodalEditor : public juce::AudioProcessorEditor, private juce::Timer
+// Matrix Pastel with the aquamarine accent (board N, MinMatrixAqua) — the prototype's look.
+namespace NCol
+{
+const juce::Colour bg { 0xff070807 }, ink { 0xffe8e6da }, ink2 { 0xffbdbbaf }, mute { 0xff6a6b60 }, faint { 0xff1a1b17 },
+                   beat { 0xff34362e }, track { 0xff171814 }, acc { 0xff7fd1c1 };
+inline juce::Colour role (int r)
+{
+    static const juce::Colour c[] { juce::Colour (0xfff09a86), juce::Colour (0xffebb487), juce::Colour (0xff93d8ca), juce::Colour (0xffd9c27a),
+                                    juce::Colour (0xff93b6dd), juce::Colour (0xffaecda4), juce::Colour (0xffdda7b8) };
+    return c[juce::jlimit (0, 6, r)];
+}
+inline juce::String mono() { return juce::Font::getDefaultMonospacedFontName(); }
+inline juce::Font font (float size, bool bold = false) { return juce::Font (juce::FontOptions (mono(), size, bold ? juce::Font::bold : juce::Font::plain)); }
+}
+
+class NodalLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    NodalLookAndFeel();
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    void drawComboBox (juce::Graphics&, int w, int h, bool, int, int, int, int, juce::ComboBox&) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return NCol::font (13.f); }
+    juce::Font getPopupMenuFont() override { return NCol::font (13.f); }
+    juce::Font getLabelFont (juce::Label& l) override { return NCol::font (l.getFont().getHeight()); }
+    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
+    juce::Label* createSliderTextBox (juce::Slider&) override;
+    void drawLinearSlider (juce::Graphics&, int, int, int, int, float, float, float, juce::Slider::SliderStyle, juce::Slider&) override {}
+};
+
+/** An encoder bound to a parameter: drag from anywhere (right or up = more, shift = fine), no jump to the
+    click point, double-click resets. Draws a label, its value and the slim track of the prototype. */
+class Encoder : public juce::Component
+{
+public:
+    Encoder (juce::RangedAudioParameter& p, juce::String label, bool bipolar, std::function<juce::String (float)> fmt, float resetValue);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    std::function<float()> displayValue;   // optional: what the track should show (e.g. a natural release)
+    float small = 0;                       // 1 = compact kit encoder
+private:
+    juce::RangedAudioParameter& param;
+    juce::ParameterAttachment attach;
+    juce::String label; bool bipolar; std::function<juce::String (float)> fmt; float reset;
+    float startNorm = 0; bool dragging = false;
+};
+
+class NodalEditor;
+
+class GridView : public juce::Component
+{
+public:
+    explicit GridView (NodalEditor& e) : ed (e) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    static constexpr int labelW = 300, rowH = 40, rulerH = 18;
+private:
+    NodalEditor& ed;
+};
+
+class HistoryView : public juce::Component
+{
+public:
+    explicit HistoryView (NodalEditor& e) : ed (e) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    int64_t selFrom = -1, selTo = -1;
+private:
+    NodalEditor& ed;
+};
+
+class NodalEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit NodalEditor (NodalProcessor&);
     ~NodalEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-private:
-    void timerCallback() override { repaint(); }
+    bool keyPressed (const juce::KeyPress&) override;
+    bool isInterestedInFileDrag (const juce::StringArray&) override { return true; }
+    void fileDragEnter (const juce::StringArray&, int, int) override { dragOver = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override { dragOver = false; repaint(); }
+    void filesDropped (const juce::StringArray& files, int, int) override;
+    void tick() { timerCallback(); }       // for the snapshot tool
+    void mouseDown (const juce::MouseEvent&) override;
+    bool shownPresetValid() const;
+
     NodalProcessor& proc;
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NodalEditor)
+    NodalProcessor::Snapshot snap;
+    const nodal::PlayedBar* heard = nullptr; // the bar under the playhead
+    double barFrac = 0;
+    float param (const juce::String& id) const { return proc.apvts.getRawParameterValue (id)->load(); }
+    void setParam (const juce::String& id, float v);
+    double heardSeconds (int role) const;   // release as heard, for trails and readouts
+    int rankFor (const nodal::Event& e, int role) const;
+    void laneButton (int lane, int which);
+    void holdHistory (int64_t from, int64_t to);
+    void showHint (const juce::String& s) { hint = s; repaint(); }
+
+private:
+    NodalLookAndFeel lnf;
+    GridView grid { *this };
+    HistoryView history { *this };
+    juce::TextButton playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
+        freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
+        releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
+    std::array<juce::TextButton, 3> flen;
+    juce::ComboBox presetBox;
+    juce::Slider tempo, seed, swing;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoA, seedA, swingA;
+    std::vector<std::unique_ptr<Encoder>> macros, kitEnc;
+    std::unique_ptr<Encoder> spanEnc;
+    juce::ComboBox memLen;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> memLenA;
+    std::array<juce::TextButton, nodal::numRoles> snapB;
+    std::vector<std::unique_ptr<juce::TextButton>> chips;
+    std::unique_ptr<juce::FileChooser> chooser;
+    bool seedLocked = false, dragOver = false;
+    juce::String hint;
+    struct Temp { bool on = false; float memory = 0, mutation = 0; } temp;
+    int lastPreset = -1; std::array<std::vector<int>, nodal::numRoles> lastIds; bool lastRec = false;
+
+    juce::Rectangle<int> statusArea, kitArea, dropArea, poolsArea, macroArea;
+    void timerCallback() override;
+    void buildPresetMenu();
+    void rebuildChips();
+    void stepPreset (int d);
+    juce::String statusText() const;
+    static void styleBig (juce::Slider& s, float size);
 };

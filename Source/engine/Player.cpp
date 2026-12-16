@@ -265,6 +265,15 @@ void Player::renderVoices (float* L, float* R, int n)
     }
 }
 
+void Player::audition (Role r, int rank)
+{
+    auto& P = pool (r); if (P.empty()) return;
+    auto sl = P[(size_t) std::clamp (rank, 0, (int) P.size() - 1)];
+    Item it; it.lane = -1 - (int) r; it.role = r; it.slice = sl; it.rate = baseRate (*sl, r); it.bend = sound[(size_t) r].bend;
+    it.gain = 0.9 * (fitOn ? sl->fitGain : 1.0); it.playLen = std::min (sl->seconds(), heardSeconds (*sl, r) * it.rate); it.texture = r == Role::Texture;
+    startVoice (it, 0);
+}
+
 void Player::allNotesOff()
 {
     for (auto& v : voices) v.active = false;

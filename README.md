@@ -2,7 +2,7 @@
 
 A stochastic minimal drum sequencer. It writes percussion patterns from rules, lets them evolve slowly, and plays them with sounds sliced from any long recording you drop in. There is no bass or melody: percussion only.
 
-**Status: Phase 0, a browser prototype.** The JUCE plugin comes next and will reuse the sequencer timing, analyser and sampler from [Pullup Selecta](https://github.com/Omnico-Audio/Pullup-Selecta).
+**Status: Phase 1, the first JUCE plugin build (VST3 and Standalone, Apple Silicon first).** The C++ engine is a port of the browser prototype's engine and is tested to render the same bars. The recording analyser comes from [Pullup Selecta](https://github.com/Omnico-Audio/Pullup-Selecta).
 
 - Playable prototype: <https://claude.ai/artifact/EkvwtqcDGUVEeKXW4XzYbW>, or open `prototype/index.html` in a browser
 - Spec, rulebook and preset list: [docs/SPEC.md](docs/SPEC.md)
@@ -27,6 +27,13 @@ A stochastic minimal drum sequencer. It writes percussion patterns from rules, l
 
 | Path | What it is |
 | --- | --- |
+| `Source/engine/` | The C++ engine (`NodalEngine`, a line-by-line port of `engine.js`), the kit (`Kit`: synth sounds, Fit to role filters and levels) and the `Player` (bar scheduling, Freeze, hold, voices, role buses). Plain C++17, no JUCE. |
+| `Source/chopper/` | The Sample Chopper analyser, shared with Pullup Selecta. |
+| `Source/plugin/` | The JUCE processor (parameters, host sync, state, recording loading) and the Matrix Pastel editor. |
+| `tests/EngineEquivalence.cpp` | Renders 52 presets × 4 settings × 48 bars and compares each bar with `tests/reference/fingerprints.json`, written from the prototype by `tools/export_reference.js`. |
+| `tests/RenderCheck.cpp` | Plays 8 bars of every preset and checks the audio is clean. |
+| `tests/PluginTests.cpp` | Loads the plugin, plays it on its internal clock and round-trips its state. |
+| `tools/EditorSnapshot.cpp` | Renders the editor to a PNG without a window (build with `-DNS_BUILD_SNAPSHOT=ON`). |
 | `prototype/` | The browser prototype. `index.html` is built from `index.src.html`, `presets.js`, `engine.js` and `app.js`. |
 | `prototype/engine.js` | The generator engine: hashed randomness, state replay, mutation, rulebook guards, bar rendering. No DOM or audio, so it runs in Node. |
 | `presets/preset-bank.yaml` | The 52 presets as researched (source of truth). |
@@ -36,6 +43,19 @@ A stochastic minimal drum sequencer. It writes percussion patterns from rules, l
 | `docs/` | Spec, roadmap and the five research reports. |
 
 ## Building and testing
+
+The plugin needs CMake 3.22+ and a C++17 compiler. JUCE 9.0.6 is fetched automatically, or point `NS_JUCE_DIR` at a local copy.
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release        # add -DCMAKE_OSX_ARCHITECTURES=arm64 on a Mac
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure        # engine equals the prototype, presets play cleanly, plugin loads
+cmake -B build -DNS_BUILD_PLUGIN=OFF              # engine and tests only, no JUCE
+```
+
+The plugin appears as **Nodal Selecta 0.3** (bundle id `com.omnicoaudio.nodalselecta.v0-3`), so each minor version installs beside the last. GitHub Actions builds and tests every push on macOS (Apple Silicon) and Linux, and a `v*` tag attaches the macOS zip to a release.
+
+Prototype and presets:
 
 ```sh
 python3 tools/build_presets.py   # after editing presets/preset-bank.yaml (needs PyYAML)

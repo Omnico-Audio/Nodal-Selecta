@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3 — Phase 1, first plugin build (2026-12-15)
+
+- Nodal Selecta is a JUCE plugin: VST3 and Standalone, built for Apple Silicon by GitHub Actions.
+- The engine is ported to C++ and renders the same bars as the browser prototype. A test compares 9,984 bars across all 52 presets with fingerprints taken from the prototype.
+- Plays in sync with the host transport, or on its own clock with [ PLAY ] or Space when the host is stopped.
+- Drop a recording on the window, or use [+ Load recording]. The Sample Chopper analyser runs in the background and builds up to 8 slices per role. The recording and its analysis are saved with the session.
+- Everything from the prototype's kit: Synth kit or From recording, Fit to role with SPAN, per-role Tune, Bend, Drift, Release and Snap, click a slice number to hear it and right-click to make it the main sample.
+- Freeze 1x / 4x / 16x, history hold and Commit, lane Lock / Mute / Solo, Shuffle, Remix, Random (respects Lock seed), Fill and hold-to-preview.
+- All macros, tempo, swing, seed, preset, Freeze, Fit, SPAN and the kit controls are automatable parameters.
+- Each version installs beside the last: this build is "Nodal Selecta 0.3".
+
 ## 0.2 — Phase 0 prototype (2026-12-15)
 
 - [Fit to role] (on by default): every role plays through a channel strip built on the Sample Chopper level-matching spec.

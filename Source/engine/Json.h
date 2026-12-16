@@ -1,6 +1,6 @@
 #pragma once
 // Minimal JSON reader for the preset bank (objects, arrays, numbers, strings, true/false/null).
-// Plain C++17, no dependencies. Not a general-purpose parser: no \u escapes beyond ASCII.
+// Plain C++17, no dependencies. Not a general-purpose parser: \u escapes in the basic plane only.
 
 #include <cstdlib>
 #include <map>
@@ -100,7 +100,13 @@ private:
             {
                 const char e = t[++i];
                 if (e == 'n') out += '\n'; else if (e == 't') out += '\t';
-                else if (e == 'u' && i + 4 < t.size()) { out += (char) std::strtol (t.substr (i + 1, 4).c_str(), nullptr, 16); i += 4; }
+                else if (e == 'u' && i + 4 < t.size())
+                {   // basic-plane code point to UTF-8 (presets only use a few symbols such as the middle dot)
+                    const long cp = std::strtol (t.substr (i + 1, 4).c_str(), nullptr, 16); i += 4;
+                    if (cp < 0x80) out += (char) cp;
+                    else if (cp < 0x800) { out += (char) (0xC0 | (cp >> 6)); out += (char) (0x80 | (cp & 0x3F)); }
+                    else { out += (char) (0xE0 | (cp >> 12)); out += (char) (0x80 | ((cp >> 6) & 0x3F)); out += (char) (0x80 | (cp & 0x3F)); }
+                }
                 else out += e;
                 ++i;
             }

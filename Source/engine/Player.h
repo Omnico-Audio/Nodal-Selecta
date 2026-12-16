@@ -75,6 +75,7 @@ public:
     struct Transport { bool playing = false; double ppq = 0, bpm = 124; };
     void process (const Transport& t, float* left, float* right, int numSamples);
     void allNotesOff();
+    void audition (Role r, int rank);     // play one slice now, through its role strip
 
     // Called on the audio thread whenever a bar is scheduled (for the editor's grid and history).
     std::function<void (const PlayedBar&)> onBarQueued;
