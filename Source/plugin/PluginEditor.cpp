@@ -277,7 +277,7 @@ void HistoryView::mouseDown (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-void NodalEditor::styleBig (juce::Slider& s, float size)
+void NodalView::styleBig (juce::Slider& s, float size)
 {
     s.setSliderStyle (juce::Slider::LinearBar);
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 90, 28);
@@ -288,7 +288,7 @@ void NodalEditor::styleBig (juce::Slider& s, float size)
     s.setMouseDragSensitivity (300);
 }
 
-NodalEditor::NodalEditor (NodalProcessor& p) : AudioProcessorEditor (p), proc (p)
+NodalView::NodalView (NodalProcessor& p) : proc (p)
 {
     setLookAndFeel (&lnf);
     auto& s = proc.apvts;
@@ -410,20 +410,26 @@ NodalEditor::NodalEditor (NodalProcessor& p) : AudioProcessorEditor (p), proc (p
     }
     addAndMakeVisible (grid);
     addAndMakeVisible (history);
+    for (auto* b : { &tabMacrosB, &tabKitB }) { b->getProperties().set ("chip", true); b->getProperties().set ("size", 13.f); addAndMakeVisible (*b); }
+    tabMacrosB.onClick = [this] { showTab (0); };
+    tabKitB.onClick = [this] { showTab (1); };
+    for (size_t i = 0; i < sizeB.size(); ++i)
+    {
+        auto& b = sizeB[i]; b.setButtonText (juce::String ((int) std::lround (kSizes[i] * 100)) + "%"); b.getProperties().set ("chip", true); addAndMakeVisible (b);
+        b.onClick = [this, i] { if (onSize) onSize (kSizes[i]); };
+    }
     setWantsKeyboardFocus (true);
-    setResizable (true, false);
-    setResizeLimits (1100, 1010, 1800, 1010);
-    setSize (1240, 1010);
+    showTab (proc.uiTab);
     timerCallback();
     startTimerHz (30);
 }
-NodalEditor::~NodalEditor() { stopTimer(); setLookAndFeel (nullptr); }
+NodalView::~NodalView() { stopTimer(); setLookAndFeel (nullptr); }
 
-void NodalEditor::setParam (const juce::String& id, float v)
+void NodalView::setParam (const juce::String& id, float v)
 {
     if (auto* p = proc.apvts.getParameter (id)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); }
 }
-void NodalEditor::buildPresetMenu()
+void NodalView::buildPresetMenu()
 {
     presetBox.clear (juce::dontSendNotification);
     juce::String bank;
@@ -434,26 +440,26 @@ void NodalEditor::buildPresetMenu()
         presetBox.addItem (U8 (p.name.c_str()), (int) i + 1);
     }
 }
-void NodalEditor::stepPreset (int d)
+void NodalView::stepPreset (int d)
 {
     const int n = (int) proc.presets().size(), cur = snap.pending >= 0 ? snap.pending : (int) param ("preset");
     setParam ("preset", (float) (((cur + d) % n + n) % n));
 }
-double NodalEditor::heardSeconds (int r) const
+double NodalView::heardSeconds (int r) const
 {
     const auto k = NodalProcessor::roleKey (r);
     const double rate = std::pow (2.0, param ("tune_" + k) / 12), ms = param ("rel_" + k);
     if (ms <= 0) return snap.mainSeconds[(size_t) r] / rate;
     return std::min (ms / 1000, relMaxSeconds ((Role) r));
 }
-int NodalEditor::rankFor (const Event& e, int role) const
+int NodalView::rankFor (const Event& e, int role) const
 {
     const int n = juce::jmax (1, (int) snap.poolIds[(size_t) role].size());
     int k = std::min (e.sel, n - 1);
     if (e.pitch && snap.useRec && snap.recReady) k = std::min (std::abs (e.pitch) % n, n - 1);
     return k;
 }
-void NodalEditor::laneButton (int lane, int which)
+void NodalView::laneButton (int lane, int which)
 {
     if (snap.waiting || ! heard || ! heard->lanes || lane >= (int) heard->lanes->size()) return;
     const int role = (int) (*heard->lanes)[(size_t) lane].role;
@@ -479,7 +485,7 @@ void NodalEditor::laneButton (int lane, int which)
             if (lane < (int) v.size()) v[(size_t) lane] = ! v[(size_t) lane];
         });
 }
-void NodalEditor::holdHistory (int64_t from, int64_t to)
+void NodalView::holdHistory (int64_t from, int64_t to)
 {
     std::vector<PlayedBar> bars;
     for (auto& b : snap.bars) if (b.transportBar >= from && b.transportBar <= to && b.preset == snap.preset && b.render) bars.push_back (b);
@@ -488,13 +494,13 @@ void NodalEditor::holdHistory (int64_t from, int64_t to)
     proc.post ([bars] (Player& pl) { pl.hold (bars); });
     showHint ("Holding " + juce::String ((int) bars.size()) + " bar" + (bars.size() > 1 ? "s" : "") + " on loop from the next bar." + (bars.size() == 1 ? " [Commit] makes it the new anchor." : ""));
 }
-void NodalEditor::filesDropped (const juce::StringArray& files, int, int)
+void NodalView::filesDropped (const juce::StringArray& files, int, int)
 {
     dragOver = false;
     for (auto& f : files) if (juce::File (f).existsAsFile()) { proc.loadRecording (juce::File (f)); break; }
     repaint();
 }
-bool NodalEditor::keyPressed (const juce::KeyPress& k)
+bool NodalView::keyPressed (const juce::KeyPress& k)
 {
     if (k == juce::KeyPress::spaceKey) { playB.triggerClick(); return true; }
     if (k == juce::KeyPress::leftKey) { stepPreset (-1); return true; }
@@ -503,7 +509,7 @@ bool NodalEditor::keyPressed (const juce::KeyPress& k)
     return false;
 }
 
-void NodalEditor::rebuildChips()
+void NodalView::rebuildChips()
 {
     for (auto& c : chips) removeChildComponent (c.get());
     chips.clear();
@@ -523,16 +529,37 @@ void NodalEditor::rebuildChips()
                 proc.post ([role, rank] (Player& pl) { pl.audition ((Role) role, rank); });
             };
             b->addMouseListener (this, false);
-            addAndMakeVisible (*b);
+            addChildComponent (*b);
+            b->setVisible (tab == 1);
             chips.push_back (std::move (b));
         }
     }
     resized();
 }
 
-void NodalEditor::timerCallback()
+void NodalView::showTab (int t)
+{
+    tab = juce::jlimit (0, 1, t);
+    proc.uiTab = tab;
+    const bool m = tab == 0;
+    for (int i = 0; i < 9; ++i) macros[(size_t) i]->setVisible (m);
+    memLen.setVisible (m);
+    for (auto* b : { &synthB, &recB, &fitB, &loadB }) b->setVisible (! m);
+    spanEnc->setVisible (! m);
+    for (auto& e : kitEnc) e->setVisible (! m);
+    for (auto& b : snapB) b.setVisible (! m);
+    for (auto& c : chips) c->setVisible (! m);
+    tabMacrosB.setToggleState (m, juce::dontSendNotification);
+    tabKitB.setToggleState (! m, juce::dontSendNotification);
+    setSize (NodalEditor::designW, contentHeight());
+    if (onSize) onSize (proc.uiScale > 0 ? proc.uiScale : 1.f);   // the window grows or shrinks with the tab
+    repaint();
+}
+
+void NodalView::timerCallback()
 {
     snap = proc.snapshot();
+    for (size_t i = 0; i < sizeB.size(); ++i) sizeB[i].setToggleState (std::abs (proc.uiScale - kSizes[i]) < 0.01f, juce::dontSendNotification);
     heard = nullptr;
     if (! snap.bars.empty())
     {
@@ -561,8 +588,9 @@ void NodalEditor::timerCallback()
     repaint();
 }
 
-juce::String NodalEditor::statusText() const
+juce::String NodalView::statusText() const
 {
+    if (! proc.audioRunning()) return "Waiting for audio from the host. If this stays, check that your DAW's audio engine is on and the track is active.";
     if (! heard || ! snap.playing) return "Press [ PLAY ] or Space. Arrow keys change preset, F freezes.";
     juce::String s = "BAR " + juce::String (heard->engineBar + 1);
     const int every = juce::jmax (1, snap.every), toNext = every - (heard->engineBar % every);
@@ -576,7 +604,7 @@ juce::String NodalEditor::statusText() const
     return s;
 }
 
-void NodalEditor::paint (juce::Graphics& g)
+void NodalView::paint (juce::Graphics& g)
 {
     g.fillAll (NCol::bg);
     const int X = 34;
@@ -600,11 +628,15 @@ void NodalEditor::paint (juce::Graphics& g)
     g.drawText (U8 ("HISTORY \xc2\xb7 LAST 32 BARS"), X, history.getY() - 26, 300, 24, juce::Justification::centredLeft);
     g.drawText (hint.isNotEmpty() ? hint : U8 ("Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it."), X, history.getBottom() + 4, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
     // macros
-    g.setColour (NCol::faint); g.fillRect (X, macroArea.getY() - 12, getWidth() - 2 * X, 1);
+    g.setColour (NCol::faint); g.fillRect (X, tabArea.getY() - 6, getWidth() - 2 * X, 1);
+    g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+    g.drawText ("SIZE", sizeB[0].getX() - 44, tabArea.getY(), 40, tabArea.getHeight(), juce::Justification::centredRight);
+    if (tab == 0)
+    {
     g.setColour (NCol::mute); g.drawText (U8 ("fresh \xc2\xb7 lock \xc2\xb7 shuf"), macros[3]->getX(), macros[3]->getBottom() + 2, 160, 16, juce::Justification::centredLeft);
+        return;
+    }
     // kit
-    g.setColour (NCol::faint); g.fillRect (X, kitArea.getY() - 10, getWidth() - 2 * X, 1);
-    g.setColour (NCol::mute); g.drawText ("KIT", X, kitArea.getY(), 40, 28, juce::Justification::centredLeft);
     g.setColour (dragOver ? NCol::acc : NCol::beat);
     const float dash[] = { 4.f, 3.f };
     juce::Path pth; pth.addRectangle (dropArea.toFloat()); juce::Path dashed; juce::PathStrokeType (1.f).createDashedStroke (dashed, pth, dash, 2); g.fillPath (dashed);
@@ -619,17 +651,17 @@ void NodalEditor::paint (juce::Graphics& g)
     if (prog > 0 && prog < 1) { g.setColour (NCol::track); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, dropArea.getWidth(), 2); g.setColour (NCol::acc); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, (int) (dropArea.getWidth() * prog), 2); }
     for (int r = 0; r < numRoles; ++r)
     {
-        const int y = poolsArea.getY() + r * 34;
-        g.setColour (NCol::role (r)); g.fillRect (X, y + 14, 6, 6);
+        const int y = poolsArea.getY() + r * kitRowH;
+        g.setColour (NCol::role (r)); g.fillRect (X, y + kitRowH / 2 - 3, 6, 6);
         g.setColour (NCol::ink2); g.setFont (NCol::font (13.f));
-        g.drawText (roleName ((Role) r), X + 14, y, 80, 34, juce::Justification::centredLeft);
+        g.drawText (roleName ((Role) r), X + 14, y, 80, kitRowH, juce::Justification::centredLeft);
     }
     g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
     g.drawText (U8 ("upright triangle = main sample, tilted = alternative \xc2\xb7 click = hear \xc2\xb7 right-click = make it the main sample \xc2\xb7 drag the encoders, double-click to reset"),
                 X, poolsArea.getBottom() + 2, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
 }
 
-void NodalEditor::resized()
+void NodalView::resized()
 {
     const int X = 34, W = getWidth() - 2 * X;
     int x = X + 180;
@@ -647,9 +679,16 @@ void NodalEditor::resized()
     remixB.setBounds (row2.removeFromRight (66)); shuffleB.setBounds (row2.removeFromRight (82));
     statusArea = { X, 92, W, 18 };
     grid.setBounds (X, 116, W, GridView::rulerH + 6 * GridView::rowH + 4);
-    history.setBounds (X, grid.getBottom() + 46, W - 180, 56);
+    history.setBounds (X, grid.getBottom() + 46, W - 180, 50);
     releaseB.setBounds (history.getRight() + 20, history.getY() - 28, 76, 26); commitB.setBounds (releaseB.getRight() + 4, history.getY() - 28, 76, 26);
-    macroArea = { X, history.getBottom() + 40, W, 120 };
+    tabArea = { X, history.getBottom() + 30, W, 28 };
+    {
+        auto ta = tabArea;
+        tabMacrosB.setBounds (ta.removeFromLeft (86)); ta.removeFromLeft (4); tabKitB.setBounds (ta.removeFromLeft (56));
+        for (int i = (int) sizeB.size() - 1; i >= 0; --i) { sizeB[(size_t) i].setBounds (ta.removeFromRight (50)); ta.removeFromRight (2); }
+    }
+    const int panelY = tabArea.getBottom() + 18;
+    macroArea = { X, panelY, W, 120 };
     const int gap = 28;
     for (int rowI = 0; rowI < 2; ++rowI)
     {
@@ -657,12 +696,12 @@ void NodalEditor::resized()
         for (int k = 0; k < n; ++k) macros[(size_t) (rowI == 0 ? k : 5 + k)]->setBounds (X + k * (w + gap), y, w, 34);
     }
     memLen.setBounds (macros[3]->getRight() - 84, macros[3]->getBottom() + 1, 84, 18);
-    kitArea = { X, macroArea.getBottom() + 12, W, 28 };
-    auto kh = kitArea.withTrimmedLeft (50);
+    kitArea = { X, panelY, W, 28 };
+    auto kh = kitArea;
     synthB.setBounds (kh.removeFromLeft (100)); recB.setBounds (kh.removeFromLeft (140)); loadB.setBounds (kh.removeFromLeft (150));
     spanEnc->setBounds (kh.removeFromRight (160).withHeight (28)); kh.removeFromRight (16); fitB.setBounds (kh.removeFromRight (110));
     dropArea = { X, kitArea.getBottom() + 6, W, 30 };
-    poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * 34 };
+    poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * kitRowH };
     const int chipsX = X + 100, encX = X + 100 + (W - 100) * 2 / 5, encW = (getWidth() - X - encX - 70 - 3 * 14) / 4;
     std::array<int, numRoles> perRole {};
     for (auto& c : chips)
@@ -670,17 +709,17 @@ void NodalEditor::resized()
         int role = 0, seen = 0;
         for (int r = 0; r < numRoles; ++r) { const int n = (int) snap.poolIds[(size_t) r].size(); if (&c - &chips[0] < seen + n) { role = r; break; } seen += n; }
         const int k = perRole[(size_t) role]++;
-        c->setBounds (chipsX + k * 34, poolsArea.getY() + role * 34 + 4, 32, 26);
+        c->setBounds (chipsX + k * 34, poolsArea.getY() + role * kitRowH + 3, 32, kitRowH - 6);
     }
     for (int r = 0; r < numRoles; ++r)
     {
-        const int y = poolsArea.getY() + r * 34 + 3;
+        const int y = poolsArea.getY() + r * kitRowH + 2;
         for (int k = 0; k < 4; ++k) kitEnc[(size_t) (r * 4 + k)]->setBounds (encX + k * (encW + 14), y, encW, 28);
         snapB[(size_t) r].setBounds (getWidth() - X - 62, y, 62, 28);
     }
 }
 
-void NodalEditor::mouseDown (const juce::MouseEvent& e)
+void NodalView::mouseDown (const juce::MouseEvent& e)
 {
     // right-click (or ctrl-click) a slice number: make it the main sample for its role
     auto* b = dynamic_cast<juce::TextButton*> (e.eventComponent);
@@ -696,4 +735,35 @@ void NodalEditor::mouseDown (const juce::MouseEvent& e)
     showHint (juce::String (roleName ((Role) role)) + ": slice " + b->getButtonText() + " is now the main sample. It plays from the next hit.");
 }
 
-bool NodalEditor::shownPresetValid() const { return ! proc.presets().empty(); }
+bool NodalView::shownPresetValid() const { return ! proc.presets().empty(); }
+
+//==============================================================================
+NodalEditor::NodalEditor (NodalProcessor& p) : AudioProcessorEditor (p), proc (p), view (p)
+{
+    addAndMakeVisible (view);
+    view.onSize = [this] (float s) { applyScale (s); };
+    float scale = proc.uiScale;
+    if (scale <= 0.f)
+    {   // first open: the Kit tab takes up at most 80% of the screen's height
+        scale = 1.f;
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            scale = juce::jlimit (0.6f, 1.f, 0.8f * (float) d->userArea.getHeight() / (float) designH);
+    }
+    setResizable (true, true);
+    applyScale (scale);
+}
+void NodalEditor::applyScale (float scale)
+{
+    const int h = view.contentHeight();
+    getConstrainer()->setFixedAspectRatio ((double) designW / h);
+    setResizeLimits ((int) (designW * 0.5f), (int) (h * 0.5f), (int) (designW * 1.6f), (int) (h * 1.6f));
+    setSize (juce::roundToInt (designW * scale), juce::roundToInt (h * scale));
+    resized();
+}
+void NodalEditor::resized()
+{
+    const float scale = (float) getWidth() / designW;
+    proc.uiScale = scale;
+    view.setTransform (juce::AffineTransform::scale (scale));
+    view.setBounds (0, 0, designW, view.contentHeight());
+}

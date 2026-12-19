@@ -38,6 +38,7 @@ int main (int argc, char** argv)
     for (int i = 0; i < 1100; ++i) { p.processBlock (buf, midi); if (i % 50 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1); }
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     auto* e = dynamic_cast<NodalEditor*> (ed.get());
+    if (mode == "rec" || mode == "kit") e->showTab (1);
     for (int i = 0; i < 3; ++i) e->tick();
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     juce::File out (argv[1]); out.deleteFile();

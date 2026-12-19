@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — smaller window, tabs and size (2026-12-19)
+
+- Macros and Kit are now tabs under the history strip, so only one shows at a time. The window is shorter on the Macros tab.
+- SIZE: 60%, 75%, 90%, 100% or 125%, or drag the window's corner. The first time it opens, it fits within 80% of your screen's height. Size and tab are saved with your project.
+- The kit list shows even before your DAW starts sending audio, and the status line says so if the host isn't running the plugin.
+
 ## 0.4.1 — loads as an instrument in DAWs (2026-12-19)
 
 - The VST3 now has a MIDI input, like Pullup Selecta. Without one, some DAWs (Ableton Live among them) don't list it as an instrument, even though it scans. It ignores incoming notes for now.

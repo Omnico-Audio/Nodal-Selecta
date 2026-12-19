@@ -54,35 +54,35 @@ private:
     float startNorm = 0; bool dragging = false;
 };
 
-class NodalEditor;
+class NodalView;
 
 class GridView : public juce::Component
 {
 public:
-    explicit GridView (NodalEditor& e) : ed (e) {}
+    explicit GridView (NodalView& e) : ed (e) {}
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
-    static constexpr int labelW = 300, rowH = 40, rulerH = 18;
+    static constexpr int labelW = 300, rowH = 36, rulerH = 18;
 private:
-    NodalEditor& ed;
+    NodalView& ed;
 };
 
 class HistoryView : public juce::Component
 {
 public:
-    explicit HistoryView (NodalEditor& e) : ed (e) {}
+    explicit HistoryView (NodalView& e) : ed (e) {}
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     int64_t selFrom = -1, selTo = -1;
 private:
-    NodalEditor& ed;
+    NodalView& ed;
 };
 
-class NodalEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
+class NodalView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
-    explicit NodalEditor (NodalProcessor&);
-    ~NodalEditor() override;
+    explicit NodalView (NodalProcessor&);
+    ~NodalView() override;
     void paint (juce::Graphics&) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -105,6 +105,12 @@ public:
     void laneButton (int lane, int which);
     void holdHistory (int64_t from, int64_t to);
     void showHint (const juce::String& s) { hint = s; repaint(); }
+    void showTab (int t);                        // 0 = macros, 1 = kit
+    std::function<void (float)> onSize;          // set by the editor window: resize to this scale
+    int contentHeight() const { return tab == 0 ? macrosH : kitH; }
+    static constexpr int macrosH = 664, kitH = 870;
+    static constexpr float kSizes[] = { 0.6f, 0.75f, 0.9f, 1.0f, 1.25f };
+    static constexpr int kitRowH = 32;
 
 private:
     NodalLookAndFeel lnf;
@@ -114,6 +120,9 @@ private:
         freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
         releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
     std::array<juce::TextButton, 3> flen;
+    juce::TextButton tabMacrosB { "MACROS" }, tabKitB { "KIT" };
+    std::array<juce::TextButton, 5> sizeB;
+    int tab = 0;
     juce::ComboBox presetBox;
     juce::Slider tempo, seed, swing;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tempoA, seedA, swingA;
@@ -129,7 +138,7 @@ private:
     struct Temp { bool on = false; float memory = 0, mutation = 0; } temp;
     int lastPreset = -1; std::array<std::vector<int>, nodal::numRoles> lastIds; bool lastRec = false;
 
-    juce::Rectangle<int> statusArea, kitArea, dropArea, poolsArea, macroArea;
+    juce::Rectangle<int> statusArea, tabArea, kitArea, dropArea, poolsArea, macroArea;
     void timerCallback() override;
     void buildPresetMenu();
     void rebuildChips();
@@ -137,3 +146,22 @@ private:
     juce::String statusText() const;
     static void styleBig (juce::Slider& s, float size);
 };
+
+// The plugin window. It hosts the view at its design size (1240 x 870) and scales it to the window, so the
+// whole editor fits on smaller screens. It opens at a scale that fits the screen it is on, and remembers the
+// size while the plugin stays loaded.
+class NodalEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit NodalEditor (NodalProcessor&);
+    void resized() override;
+    void paint (juce::Graphics& g) override { g.fillAll (NCol::bg); }
+    void tick() { view.tick(); }
+    void showTab (int t) { view.showTab (t); }
+    static constexpr int designW = 1240, designH = 870;   // the Kit tab; the Macros tab is shorter
+    void applyScale (float scale);
+private:
+    NodalProcessor& proc;
+    NodalView view;
+};
+

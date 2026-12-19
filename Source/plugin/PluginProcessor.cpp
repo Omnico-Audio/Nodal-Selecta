@@ -190,22 +190,24 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         audioSnap.preset = player.currentPreset(); audioSnap.pending = player.pendingPreset();
         audioSnap.frozen = player.frozen(); audioSnap.waiting = player.queuedPresetWaiting();
         audioSnap.origin = player.engineOrigin(); audioSnap.every = player.engine.preset().every;
-        if (poolsDirty)
-        {
-            poolsDirty = false;
-            for (int r = 0; r < numRoles; ++r)
-            {
-                auto& P = player.pool ((Role) r);
-                audioSnap.poolIds[(size_t) r].clear(); audioSnap.poolNames[(size_t) r].clear();
-                for (auto& sl : P) { audioSnap.poolIds[(size_t) r].push_back (sl->id); audioSnap.poolNames[(size_t) r].push_back (sl->name); }
-                if (! P.empty()) { audioSnap.mainSeconds[(size_t) r] = P[0]->nat; audioSnap.mainFitDb[(size_t) r] = P[0]->fitTargetDb; }
-            }
-            audioSnap.useRec = player.useRec; audioSnap.recReady = ! player.rec[0].empty();
-            audioSnap.mutes = player.mutes; audioSnap.solos = player.solos;
-            audioSnap.locks.assign (player.engine.lanes().size(), false);
-            for (auto& [i, lk] : player.engine.locks) if (i < (int) audioSnap.locks.size()) audioSnap.locks[(size_t) i] = true;
-        }
+        if (poolsDirty) { poolsDirty = false; fillPoolSnapshot(); }
     }
+    blocksProcessed.fetch_add (1, std::memory_order_relaxed);
+}
+
+void NodalProcessor::fillPoolSnapshot()
+{
+    for (int r = 0; r < numRoles; ++r)
+    {
+        auto& P = player.pool ((Role) r);
+        audioSnap.poolIds[(size_t) r].clear(); audioSnap.poolNames[(size_t) r].clear();
+        for (auto& sl : P) { audioSnap.poolIds[(size_t) r].push_back (sl->id); audioSnap.poolNames[(size_t) r].push_back (sl->name); }
+        if (! P.empty()) { audioSnap.mainSeconds[(size_t) r] = P[0]->nat; audioSnap.mainFitDb[(size_t) r] = P[0]->fitTargetDb; }
+    }
+    audioSnap.useRec = player.useRec; audioSnap.recReady = ! player.rec[0].empty();
+    audioSnap.mutes = player.mutes; audioSnap.solos = player.solos;
+    audioSnap.locks.assign (player.engine.lanes().size(), false);
+    for (auto& [i, lk] : player.engine.locks) if (i < (int) audioSnap.locks.size()) audioSnap.locks[(size_t) i] = true;
 }
 
 NodalProcessor::Snapshot NodalProcessor::snapshot()
@@ -218,6 +220,15 @@ NodalProcessor::Snapshot NodalProcessor::snapshot()
 
 void NodalProcessor::timerCallback()
 {
+    // Is the host calling processBlock? Some hosts open the editor before audio starts, or not at all while
+    // the audio engine is off. Then the editor still needs the kit to show, so fill it from here.
+    const auto blocks = blocksProcessed.load (std::memory_order_relaxed);
+    if (blocks != lastBlocksSeen) { lastBlocksSeen = blocks; audioSeenTicks = 0; }
+    else if (++audioSeenTicks == 15 || (audioSeenTicks > 15 && poolsDirty))
+    {
+        const juce::SpinLock::ScopedLockType l (snapLock);
+        fillPoolSnapshot(); poolsDirty = false;
+    }
     // A preset was loaded on the audio thread: show its minimal start and its swing
     const int p = presetLoadedFlag.exchange (-1);
     if (p >= 0 && p < (int) presetList.size())
@@ -358,6 +369,8 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     juce::ValueTree extra ("nodal");
+    extra.setProperty ("uiScale", uiScale, nullptr);
+    extra.setProperty ("uiTab", uiTab, nullptr);
     extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
     const auto snap = snapshot();
     for (int r = 0; r < numRoles; ++r)
@@ -377,6 +390,7 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     if (! xml) return;
     auto state = juce::ValueTree::fromXml (*xml);
     auto extra = state.getChildWithName ("nodal");
+    if (extra.isValid()) { uiScale = (float) extra.getProperty ("uiScale", uiScale); uiTab = (int) extra.getProperty ("uiTab", uiTab); }
     if (extra.isValid()) state.removeChild (extra, nullptr);
     apvts.replaceState (state);
     if (! extra.isValid()) return;

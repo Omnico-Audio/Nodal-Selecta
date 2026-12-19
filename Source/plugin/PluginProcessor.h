@@ -23,6 +23,9 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return JucePlugin_Name; }
+    float uiScale = 0.f;   // editor window scale, saved with the session (0 = fit the screen)
+    int uiTab = 0;         // editor tab: 0 macros, 1 kit
+    bool audioRunning() const { return audioSeenTicks < 20; }
     bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; }
@@ -72,6 +75,8 @@ private:
     std::vector<std::function<void (nodal::Player&)>> commands;
     juce::SpinLock snapLock;
     std::deque<nodal::PlayedBar> recent;
+    void fillPoolSnapshot();                                       // call with snapLock held
+    std::atomic<int64_t> blocksProcessed { 0 }; int64_t lastBlocksSeen = -1; int audioSeenTicks = 1000;
     Snapshot audioSnap;                                            // written by the audio thread under snapLock
 
     // last values applied to the player, so changes are noticed once per block
