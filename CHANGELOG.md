@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5 — Follow, lane gestures (2026-12-19)
+
+A new plugin, "Nodal Selecta 0.5", which installs beside 0.4. It includes everything in 0.4.2 below.
+
+- [Follow] next to [ PLAY ]: on (the default), Nodal follows your DAW's tempo and play/stop. Off, it runs free at its own tempo with [ PLAY ], whatever the DAW is doing. While following a playing DAW, the tempo control dims and the status line shows the DAW's BPM.
+- On the grid, drag a lane up or down to change that sound's release, and scroll over it to bend it. Shift-drag is finer, and double-click or right-click returns the release to natural. A small readout shows the value as you go.
+- When stopped, the status line shows the host, sample rate, block size and how many audio blocks the plugin has received, to help track down hosts that play no sound.
+
 ## 0.4.2 — smaller window, tabs and size (2026-12-19)
 
 - Macros and Kit are now tabs under the history strip, so only one shows at a time. The window is shorter on the Macros tab.

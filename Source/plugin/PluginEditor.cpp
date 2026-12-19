@@ -221,6 +221,14 @@ void GridView::paint (juce::Graphics& g)
             }
         }
     }
+    if (overlayLane >= 0 && juce::Time::getMillisecondCounter() < overlayUntil && overlayLane < (int) lanes.size())
+    {
+        const float y = (float) (rulerH + overlayLane * rowH);
+        const auto r = juce::Rectangle<float> ((float) getWidth() - 190, y + 6, 186, (float) rowH - 12);
+        g.setColour (NCol::bg.withAlpha (0.9f)); g.fillRect (r);
+        g.setColour (NCol::role ((int) lanes[(size_t) overlayLane].role)); g.drawRect (r, 1.f);
+        g.setFont (NCol::font (12.f)); g.drawText (overlayText, r.reduced (8, 0), juce::Justification::centredRight);
+    }
     if (ed.snap.playing)
     {
         g.setColour (NCol::acc);
@@ -231,8 +239,74 @@ void GridView::paint (juce::Graphics& g)
         g.setColour (NCol::bg.withAlpha (0.45f)); g.fillRect (getLocalBounds().withTrimmedLeft (labelW));
     }
 }
+int GridView::laneAt (int y) const
+{
+    if (y < rulerH || ! ed.heard || ! ed.heard->lanes) return -1;
+    const int lane = (y - rulerH) / rowH;
+    return lane < (int) ed.heard->lanes->size() ? lane : -1;
+}
+int GridView::roleOfLane (int lane) const
+{
+    return lane >= 0 && ed.heard && ed.heard->lanes && lane < (int) ed.heard->lanes->size() ? (int) (*ed.heard->lanes)[(size_t) lane].role : -1;
+}
+void GridView::flash (int lane, const juce::String& text)
+{
+    overlayLane = lane; overlayText = text; overlayUntil = juce::Time::getMillisecondCounter() + 1400; repaint();
+}
+static juce::String releaseText (NodalView& ed, int role)
+{
+    const float ms = ed.param ("rel_" + NodalProcessor::roleKey (role));
+    return "RELEASE " + (ms > 0 ? fmtMs (ms) : fmtMs (ed.heardSeconds (role) * 1000) + " natural");
+}
+void GridView::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (e.x >= labelW && laneAt (e.y) >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+}
+void GridView::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragParam) return;
+    const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 220.f * (e.mods.isShiftDown() ? 0.2f : 1.f);
+    dragParam->setValueNotifyingHost (juce::jlimit (0.f, 1.f, dragStart + d));
+    const int lane = laneAt (e.getMouseDownY());
+    flash (lane, releaseText (ed, roleOfLane (lane)));
+}
+void GridView::mouseUp (const juce::MouseEvent&)
+{
+    if (dragParam) { dragParam->endChangeGesture(); dragParam = nullptr; }
+}
+void GridView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const int lane = laneAt (e.y), role = roleOfLane (lane);
+    if (e.x < labelW || role < 0) return;
+    auto* p = ed.proc.apvts.getParameter ("bend_" + NodalProcessor::roleKey (role));
+    wheelAcc += (w.deltaY + w.deltaX) * (w.isReversed ? -1.f : 1.f) * 8.f;   // about one semitone per notch
+    const int steps = (int) wheelAcc;
+    if (steps == 0) return;
+    wheelAcc -= (float) steps;
+    const float now = juce::jlimit (-24.f, 24.f, p->convertFrom0to1 (p->getValue()) + (float) steps);
+    p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (now)); p->endChangeGesture();
+    flash (lane, "BEND " + juce::String (now > 0 ? "+" : "") + juce::String ((int) now) + " st");
+}
 void GridView::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.x >= labelW)
+    {   // start a release drag on this lane's role
+        const int lane = laneAt (e.y), role = roleOfLane (lane);
+        if (role < 0) return;
+        if (e.mods.isPopupMenu() || e.getNumberOfClicks() > 1)
+        {   // double-click or right-click: back to the natural release
+            auto* p = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (role));
+            p->beginChangeGesture(); p->setValueNotifyingHost (0.f); p->endChangeGesture();
+            flash (lane, releaseText (ed, role));
+            return;
+        }
+        dragParam = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (role));
+        const float ms = dragParam->convertFrom0to1 (dragParam->getValue());
+        dragStart = dragParam->convertTo0to1 (ms > 0 ? ms : (float) (ed.heardSeconds (role) * 1000));
+        dragParam->beginChangeGesture();
+        flash (lane, releaseText (ed, role));
+        return;
+    }
     if (e.x < labelW - 82 || e.x >= labelW - 2 || e.y < rulerH) return;
     const int lane = (e.y - rulerH) / rowH, k = (e.x - (labelW - 82)) / 16;
     if (k >= 0 && k < 5) ed.laneButton (lane, k);
@@ -296,6 +370,9 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     for (auto* b : { &shuffleB, &remixB, &fillB, &commitB, &loadB }) b->getProperties().set ("hi", true);
     playB.getProperties().set ("hi", true); playB.getProperties().set ("size", 13.f);
     playB.onClick = [this] { setParam ("play", param ("play") > 0.5f ? 0.f : 1.f); };
+    addAndMakeVisible (followB);
+    followB.setTooltip ("On: follow your DAW's tempo and play/stop. Off: run free at this tempo with [ PLAY ], whatever the DAW does.");
+    followB.onClick = [this] { setParam ("follow", param ("follow") > 0.5f ? 0.f : 1.f); };
     prevB.onClick = [this] { stepPreset (-1); };
     nextB.onClick = [this] { stepPreset (1); };
     lockSeedB.onClick = [this] { seedLocked = ! seedLocked; lockSeedB.setToggleState (seedLocked, juce::dontSendNotification); };
@@ -574,6 +651,8 @@ void NodalView::timerCallback()
     freezeB.setToggleState (snap.frozen && param ("freeze") > 0.5f, juce::dontSendNotification);
     for (int i = 0; i < 3; ++i) flen[(size_t) i].setToggleState ((int) param ("freezeLen") == i, juce::dontSendNotification);
     fitB.setToggleState (param ("fit") > 0.5f, juce::dontSendNotification);
+    followB.setToggleState (param ("follow") > 0.5f, juce::dontSendNotification);
+    tempo.setAlpha (proc.hostIsDriving() ? 0.35f : 1.f);
     synthB.setToggleState (! snap.useRec || ! snap.recReady, juce::dontSendNotification);
     recB.setToggleState (snap.useRec && snap.recReady, juce::dontSendNotification);
     recB.setEnabled (snap.recReady);
@@ -590,9 +669,11 @@ void NodalView::timerCallback()
 
 juce::String NodalView::statusText() const
 {
-    if (! proc.audioRunning()) return "Waiting for audio from the host. If this stays, check that your DAW's audio engine is on and the track is active.";
-    if (! heard || ! snap.playing) return "Press [ PLAY ] or Space. Arrow keys change preset, F freezes.";
+    if (! proc.audioRunning()) return "Waiting for audio from the host. If this stays, check that your DAW's audio engine is on and the track is active." + DOT + proc.audioInfo();
+    if (! heard || ! snap.playing) return (param ("follow") > 0.5f ? juce::String ("Press [ PLAY ] or start your DAW.") : juce::String ("Press [ PLAY ] or Space."))
+                                          + " Arrow keys change preset, F freezes." + DOT + proc.audioInfo();
     juce::String s = "BAR " + juce::String (heard->engineBar + 1);
+    if (proc.hostIsDriving()) s << "    DAW " << juce::String (snap.bpm, 1) << " BPM";
     const int every = juce::jmax (1, snap.every), toNext = every - (heard->engineBar % every);
     s << "    " << (snap.frozen ? juce::String ("MUTATION paused") : "MUTATION IN " + juce::String (toNext));
     if (heard->render) s << "    SYNC " << juce::String (heard->render->sync, 2) << (heard->render->sync <= 0.25 ? " minimal" : heard->render->sync <= 0.45 ? " groove" : " high")
@@ -623,7 +704,7 @@ void NodalView::paint (juce::Graphics& g)
     }
     g.setFont (NCol::font (11.f)); g.setColour (NCol::mute);
     g.drawFittedText (statusText(), statusArea, juce::Justification::centredLeft, 1);
-    g.drawText (U8 ("triangle size = velocity \xc2\xb7 upright = main slice, tilted = alternative \xc2\xb7 faint = chance it plays \xc2\xb7 dotted trail = sound length"),
+    g.drawText (U8 ("triangle size = velocity \xc2\xb7 upright = main slice, tilted = alternative \xc2\xb7 faint = chance it plays \xc2\xb7 dotted trail = sound length \xc2\xb7 drag a lane = release, scroll = bend"),
                 X, grid.getBottom() + 4, getWidth() - 2 * X, 18, juce::Justification::centredLeft);
     g.drawText (U8 ("HISTORY \xc2\xb7 LAST 32 BARS"), X, history.getY() - 26, 300, 24, juce::Justification::centredLeft);
     g.drawText (hint.isNotEmpty() ? hint : U8 ("Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it."), X, history.getBottom() + 4, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
@@ -665,7 +746,8 @@ void NodalView::resized()
 {
     const int X = 34, W = getWidth() - 2 * X;
     int x = X + 180;
-    playB.setBounds (x, 22, 82, 32); x += 92;
+    playB.setBounds (x, 22, 82, 32); x += 86;
+    followB.setBounds (x, 22, 76, 32); x += 92;
     tempo.setBounds (x, 22, 58, 32); x += 96;
     macros[9]->setBounds (x, 22, 140, 32);
     auto top = juce::Rectangle<int> (X, 22, W, 32);

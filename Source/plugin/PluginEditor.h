@@ -62,9 +62,20 @@ public:
     explicit GridView (NodalView& e) : ed (e) {}
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    // On a lane's steps: drag up/down (or right/left) = that role's release, scroll = its bend
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     static constexpr int labelW = 300, rowH = 36, rulerH = 18;
 private:
     NodalView& ed;
+    int laneAt (int y) const;                       // lane index under y, or -1
+    int roleOfLane (int lane) const;                // -1 if no such lane
+    void flash (int lane, const juce::String& text);
+    juce::RangedAudioParameter* dragParam = nullptr;
+    float dragStart = 0, wheelAcc = 0;
+    int overlayLane = -1; juce::String overlayText; juce::uint32 overlayUntil = 0;
 };
 
 class HistoryView : public juce::Component
@@ -116,7 +127,7 @@ private:
     NodalLookAndFeel lnf;
     GridView grid { *this };
     HistoryView history { *this };
-    juce::TextButton playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
+    juce::TextButton followB { "Follow" }, playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
         freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
         releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
     std::array<juce::TextButton, 3> flen;

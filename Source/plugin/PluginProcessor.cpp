@@ -40,6 +40,7 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
     f ("tempo", "Tempo (when not following the host)", 60, 180, 124, 1);
     f ("swing", "Swing", 50, 66, 54, 1);
     b ("play", "Play (internal clock)", false);
+    b ("follow", "Follow DAW tempo and transport", true);
     b ("freeze", "Freeze", false);
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "freezeLen", 1 }, "Freeze length", StringArray { "1x", "4x", "16x" }, 1));
     b ("fit", "Fit to role", true);
@@ -161,7 +162,8 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     Player::Transport t;
     bool hostPlaying = false;
-    if (auto* ph = getPlayHead())
+    const bool follow = val (apvts, "follow") > 0.5f;
+    if (auto* ph = getPlayHead(); ph != nullptr && follow)
         if (auto pos = ph->getPosition())
         {
             hostPlaying = pos->getIsPlaying();
@@ -177,6 +179,8 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         internalWasPlaying = play;
     }
     wasPlayingFlag = t.playing;
+    hostDriving.store (hostPlaying, std::memory_order_relaxed);
+    lastBlockSize.store (n, std::memory_order_relaxed);
 
     auto* L = buffer.getWritePointer (0);
     auto* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
@@ -407,3 +411,13 @@ void NodalProcessor::setStateInformation (const void* data, int size)
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }
+
+juce::String NodalProcessor::audioInfo() const
+{
+    const juce::PluginHostType host;
+    juce::String name = host.getHostDescription();
+    if (name == "Unknown") name = juce::AudioProcessor::getWrapperTypeDescription (wrapperType);
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    return name + dot + juce::String (sampleRate / 1000.0, 1) + " kHz" + dot + "block " + juce::String (lastBlockSize.load())
+         + dot + juce::String ((juce::int64) blocksProcessed.load()) + " blocks";
+}
