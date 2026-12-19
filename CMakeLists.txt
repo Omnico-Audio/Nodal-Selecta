@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
 
 # The version is the single source of truth for the plugin's name and IDs (same scheme as Pullup Selecta):
-# each major.minor version is its own plugin ("Nodal Selecta 0.3") with its own plugin code and bundle ID,
+# each major.minor version is its own plugin ("Nodal Selecta 0.4") with its own plugin code and bundle ID,
 # so versions install and load side by side. The patch number is for rebuilds of the same version.
-project(NodalSelecta VERSION 0.3.0 LANGUAGES C CXX)
+# Must come before project() so every target, JUCE included, is built to run on macOS 12 and later.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+project(NodalSelecta VERSION 0.4.0 LANGUAGES C CXX)
 
 set(NS_VERSION_SHORT "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 set(NS_PRODUCT_NAME "Nodal Selecta ${NS_VERSION_SHORT}")
@@ -15,7 +17,6 @@ file(WRITE "${CMAKE_BINARY_DIR}/ns_version.txt" "${NS_VERSION_SHORT}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 
 option(NS_BUILD_PLUGIN "Build the JUCE plugin (needs JUCE)" ON)
 option(NS_BUILD_TESTS "Build the engine tests" ON)

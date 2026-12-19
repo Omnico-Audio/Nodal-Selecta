@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4 — Mac loading fixes (2026-12-19)
+
+- The Mac download is now signed (ad hoc) and keeps its executable files, so macOS and DAWs can load it. The 0.3 download could not be opened.
+- New plugin name and ID, "Nodal Selecta 0.4", so DAWs that remember 0.3 failing to load scan it fresh.
+- Built for macOS 12 and later.
+- Every Mac build is now loaded and tested in pluginval before it is packaged, and each push to phase-1 updates a preview release with a direct download.
+
 ## 0.3 — Phase 1, first plugin build (2026-12-15)
 
 - Nodal Selecta is a JUCE plugin: VST3 and Standalone, built for Apple Silicon by GitHub Actions.
