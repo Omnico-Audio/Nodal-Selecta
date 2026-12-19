@@ -23,7 +23,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; }
     int getNumPrograms() override { return 1; }

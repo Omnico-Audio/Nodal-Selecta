@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — loads as an instrument in DAWs (2026-12-19)
+
+- The VST3 now has a MIDI input, like Pullup Selecta. Without one, some DAWs (Ableton Live among them) don't list it as an instrument, even though it scans. It ignores incoming notes for now.
+
 ## 0.4 — Mac loading fixes (2026-12-19)
 
 - The Mac download is now signed (ad hoc) and keeps its executable files, so macOS and DAWs can load it. The 0.3 download could not be opened.

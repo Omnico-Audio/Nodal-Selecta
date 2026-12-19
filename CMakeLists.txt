@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 # so versions install and load side by side. The patch number is for rebuilds of the same version.
 # Must come before project() so every target, JUCE included, is built to run on macOS 12 and later.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
-project(NodalSelecta VERSION 0.4.0 LANGUAGES C CXX)
+project(NodalSelecta VERSION 0.4.1 LANGUAGES C CXX)
 
 set(NS_VERSION_SHORT "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 set(NS_PRODUCT_NAME "Nodal Selecta ${NS_VERSION_SHORT}")
@@ -87,7 +87,7 @@ if(NS_BUILD_PLUGIN)
         PRODUCT_NAME "${NS_PRODUCT_NAME}"
         PLUGIN_NAME "${NS_PRODUCT_NAME}"
         IS_SYNTH TRUE
-        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_INPUT TRUE
         NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE
         EDITOR_WANTS_KEYBOARD_FOCUS TRUE
