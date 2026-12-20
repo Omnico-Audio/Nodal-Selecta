@@ -74,6 +74,29 @@ int main()
         check (e.sliceEditor().edit.isDefault(), "Reset returns the slice to as it was made");
     }
 
+    {   // MIDI out: hits come out as balanced note-ons and note-offs on channel 10
+        NodalProcessor e;
+        e.setPlayConfigDetails (0, 2, 48000, 512);
+        e.prepareToPlay (48000, 512);
+        juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
+        auto* prm = e.apvts.getParameter ("play"); prm->setValueNotifyingHost (1.f);
+        int ons = 0, offs = 0; bool ch10 = true, kick = false;
+        for (int i = 0; i < 800; ++i)
+        {
+            e.processBlock (b, m);
+            for (const auto md : m)
+            {
+                const auto msg = md.getMessage();
+                ch10 &= msg.getChannel() == 10;
+                if (msg.isNoteOn()) { ++ons; kick |= msg.getNoteNumber() == 36; } else if (msg.isNoteOff()) ++offs;
+            }
+        }
+        prm->setValueNotifyingHost (0.f);
+        for (int i = 0; i < 4; ++i) { e.processBlock (b, m); for (const auto md : m) if (md.getMessage().isNoteOff()) ++offs; }
+        check (ons > 10 && kick, "every hit goes out as a MIDI note, kick on C1 (36)");
+        check (ch10 && ons == offs, "MIDI notes are on channel 10 and every note ends");
+    }
+
     {   // Grid step changes: a muted step stays silent, and the change survives save and restore
         NodalProcessor e;
         e.setPlayConfigDetails (0, 2, 48000, 512);

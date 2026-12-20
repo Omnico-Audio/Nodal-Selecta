@@ -171,7 +171,7 @@ void Player::queueBar (int64_t tb, double bpm)
         double tt = 0;
         for (int k = 0; k < hits; ++k)
         {
-            Item it; it.ppq = base + tt * ppqPerSec; it.lane = e.lane; it.role = L.role; it.slice = sl; it.rate = rate; it.bend = S.bend; it.bendSec = std::max (0.001, S.slopeMs / 1000);
+            Item it; it.ppq = base + tt * ppqPerSec; it.lane = e.lane; it.role = L.role; it.slice = sl; it.rate = rate; it.vel = sm == stepGhost ? e.v * 0.4 : e.v; it.bend = S.bend; it.bendSec = std::max (0.001, S.slopeMs / 1000);
             it.gain = gain * (e.hasRat ? 1 + (e.rat.velEnd - 1) * (k / (double) std::max (1, hits - 1)) : 1.0);
             it.startPos = off * sl->sampleRate; it.playLen = dur; it.texture = L.role == Role::Texture;
             queue.push_back (it);
@@ -184,6 +184,7 @@ void Player::queueBar (int64_t tb, double bpm)
 void Player::process (const Transport& t, float* left, float* right, int n)
 {
     std::fill (left, left + n, 0.f); std::fill (right, right + n, 0.f);
+    numHitsOut = 0;
     if (t.playing && ! presets.empty())
     {
         const double ppqPerSample = t.bpm / 60 / sr, ppq0 = t.ppq, ppq1 = ppq0 + n * ppqPerSample;
@@ -219,7 +220,11 @@ void Player::setStepMod (int lane, int step, uint8_t mod)
 
 void Player::startVoice (const Item& it, int offset)
 {
-    if (it.lane >= 0 && it.slice) { lastHitId[(size_t) it.role] = it.slice->id; ++hitSerial[(size_t) it.role]; }
+    if (it.lane >= 0 && it.slice)
+    {
+        lastHitId[(size_t) it.role] = it.slice->id; ++hitSerial[(size_t) it.role];
+        if (numHitsOut < (int) hitsOut.size()) hitsOut[(size_t) numHitsOut++] = { it.role, offset, (float) it.vel, it.playLen / std::max (1e-6, it.rate) };
+    }
     Voice* v = nullptr;
     for (auto& x : voices) if (! x.active) { v = &x; break; }
     if (! v) { v = &voices[0]; for (auto& x : voices) if (x.age < v->age) v = &x; }

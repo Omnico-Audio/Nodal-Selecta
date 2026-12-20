@@ -152,7 +152,7 @@ void NodalProcessor::applyParams()
     }
 }
 
-void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals nd;
     const int n = buffer.getNumSamples();
@@ -201,6 +201,27 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     auto* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
     if (R) player.process (t, L, R, n);
     else { scratch.resize ((size_t) n); player.process (t, L, scratch.data(), n); }
+
+    // MIDI out: each hit as a note on channel 10 (General MIDI drums), lasting as long as the sound, up to 250 ms
+    midi.clear();
+    for (int k = 0; k < numNoteOffs;)
+        if (noteOffs[(size_t) k].at < midiClock + n || ! t.playing)
+        {
+            midi.addEvent (juce::MidiMessage::noteOff (10, noteOffs[(size_t) k].note), (int) juce::jlimit<int64_t> (0, n - 1, noteOffs[(size_t) k].at - midiClock));
+            noteOffs[(size_t) k] = noteOffs[(size_t) --numNoteOffs];
+        }
+        else ++k;
+    for (int h = 0; h < player.numHitsOut; ++h)
+    {
+        const auto& hit = player.hitsOut[(size_t) h];
+        const int note = midiNoteFor ((int) hit.role);
+        for (int k = 0; k < numNoteOffs; ++k)   // the same note still held: end it first
+            if (noteOffs[(size_t) k].note == note) { midi.addEvent (juce::MidiMessage::noteOff (10, note), hit.offset); noteOffs[(size_t) k] = noteOffs[(size_t) --numNoteOffs]; break; }
+        midi.addEvent (juce::MidiMessage::noteOn (10, note, (juce::uint8) juce::jlimit (1, 127, (int) std::lround (hit.velocity * 127))), hit.offset);
+        const int64_t off = midiClock + hit.offset + std::max<int64_t> (1, (int64_t) (std::min (0.25, hit.seconds) * sampleRate));
+        if (numNoteOffs < (int) noteOffs.size()) noteOffs[(size_t) numNoteOffs++] = { note, off };
+    }
+    midiClock += n;
 
     const juce::SpinLock::ScopedTryLockType l (snapLock);
     if (l.isLocked())
@@ -623,6 +644,13 @@ void NodalProcessor::setStateInformation (const void* data, int size)
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }
+
+int NodalProcessor::midiNoteFor (int role)
+{
+    // General MIDI drums: kick C1, snare D1, closed hat F#1, side stick C#1, low-mid tom B1, shaker, crash
+    static const int notes[] = { 36, 38, 42, 37, 47, 82, 49 };
+    return notes[juce::jlimit (0, nodal::numRoles - 1, role)];
+}
 
 juce::StringArray NodalProcessor::rateNames() { return { "1/0.25", "1/0.5", "1/1", "1/2", "1/3", "1/4", "1/5", "1/6", "1/7", "1/8" }; }
 double NodalProcessor::rateMultiplier (int index)

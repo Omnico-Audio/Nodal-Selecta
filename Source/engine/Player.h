@@ -62,6 +62,10 @@ public:
     // last slice each role played, for the kit rows' hit lights
     std::array<int, numRoles> lastHitId {};
     std::array<uint32_t, numRoles> hitSerial {};
+    /** Sequencer hits started during the last process() call, for MIDI out (no allocation: fixed size). */
+    struct HitOut { Role role; int offset; float velocity; double seconds; };
+    std::array<HitOut, 128> hitsOut {};
+    int numHitsOut = 0;
 
     // --- control (call at block start) ---
     void loadPresetNow (int index);       // when stopped
@@ -98,7 +102,7 @@ private:
     struct Item
     {
         double ppq = 0; int lane = 0; Role role = Role::Kick;
-        SlicePtr slice; double rate = 1, bend = 0, bendSec = 0.07, gain = 1, startPos = 0, playLen = 0; bool texture = false;
+        SlicePtr slice; double rate = 1, bend = 0, bendSec = 0.07, vel = 0.8, gain = 1, startPos = 0, playLen = 0; bool texture = false;
     };
     struct Voice
     {

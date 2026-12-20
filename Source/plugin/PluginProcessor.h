@@ -39,7 +39,8 @@ public:
     static constexpr int kCandidates = 32;                          // matches the analyser ranks per role
     juce::String audioInfo() const;                                 // host, sample rate, block size, blocks so far
     bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; }    // every hit also goes out as a MIDI note (GM drum map), to record or drive other instruments
+    static int midiNoteFor (int role);
     double getTailLengthSeconds() const override { return 3.0; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -119,6 +120,8 @@ private:
     void fillPoolSnapshot();                                       // call with snapLock held
     // step changes restored from a project wait here until the player has loaded that preset (audio thread reads)
     std::vector<std::vector<uint8_t>> restoredStepMods; int restoredStepPreset = -1; std::atomic<bool> stepModsPending { false };
+    struct NoteOff { int note; int64_t at; };
+    std::array<NoteOff, 64> noteOffs {}; int numNoteOffs = 0; int64_t midiClock = 0; bool midiWasPlaying = false;
     int recBatch = 0;      // which sample set: 0 = the best 8, then fresh draws
     std::atomic<bool> hostDriving { false }; std::atomic<int> lastBlockSize { 0 };
     std::atomic<int64_t> blocksProcessed { 0 }; int64_t lastBlocksSeen = -1; int audioSeenTicks = 1000;

@@ -12,6 +12,7 @@ A new plugin, "Nodal Selecta 0.7", which installs beside 0.6.
 - Kit rows: GAIN (the role's level, -24 to +12 dB) replaces RELEASE. RELEASE is now in the sample editor as the R of the envelope, beside attack, hold, decay and sustain, and still on the grid (drag a lane). The editor's TRIM is gone.
 - Sample editor: dragging the waveform now moves the start in the same direction as the mouse.
 - New logo, with an aquamarine-to-white fade.
+- MIDI out: every hit is also sent as a MIDI note on channel 10, using the General MIDI drum map (kick 36, side stick 37, snare 38, closed hat 42, tom 47, shaker 82, crash 49 for Texture), with the hit's velocity. Record it on another MIDI track or use it to play other instruments.
 
 ## 0.6 — Rate, refresh sample set, DAW owns the transport (2026-12-19)
 
