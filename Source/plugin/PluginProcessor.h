@@ -5,6 +5,7 @@
 #include "juce/ChopperSession.h"
 #include <functional>
 #include <mutex>
+#include <map>
 
 /** Nodal Selecta: the stochastic minimal drum sequencer as a plugin.
     The Player runs on the audio thread. The editor never touches it directly: it sends commands, which run
@@ -29,7 +30,13 @@ public:
     bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // a playing DAW is driving Nodal
     static juce::StringArray rateNames();                           // "1/0.25" ... "1/8"
     static double rateMultiplier (int index);                       // 4, 2, 1, 1/2 ... 1/8
-    void loadNewRecording (const juce::File& f) { recBatch = 0; for (auto& o : savedRecOrder) o.clear(); loadRecording (f); }
+    void loadNewRecording (const juce::File& f)
+    {
+        recBatch = 0; for (auto& o : savedRecOrder) o.clear();
+        { const std::lock_guard<std::mutex> l (mtLock); for (auto it = sliceEdits.begin(); it != sliceEdits.end();) it = it->first.rfind ("rec_", 0) == 0 ? sliceEdits.erase (it) : std::next (it); }
+        if (sliceEd.rec) sliceEd.open = false;
+        loadRecording (f);
+    }
     void refreshSampleSet();                                        // pick another 8 per role from the same recording
     bool canRefreshSamples() const { return session != nullptr; }
     static constexpr int kCandidates = 32;                          // matches the analyser ranks per role
@@ -67,6 +74,25 @@ public:
         std::vector<bool> mutes, solos, locks;
     };
     Snapshot snapshot();
+
+    // ---- sample editor (message thread only) ----
+    struct SliceEditorView
+    {
+        bool open = false, rec = false; int role = -1, id = -1;
+        std::vector<float> context; double contextStartSec = 0, sr = 44100;   // audio around the slice (recordings: +-8 s)
+        double analyserStartSec = 0, natSec = 0;  // where the analyser put it, and its unedited length
+        nodal::SliceEdit edit;
+        std::vector<double> hitsSec;              // starts of the analyser's sounds inside the context
+        juce::String name;
+        double contextEndSec() const { return contextStartSec + context.size() / sr; }
+        double startSec() const { return analyserStartSec + edit.shift; }
+    };
+    bool openSliceEditor (int role, int id, bool rec);
+    void closeSliceEditor() { sliceEd.open = false; }
+    const SliceEditorView& sliceEditor() const { return sliceEd; }
+    void setSliceEdit (const nodal::SliceEdit& e, bool audition);   // rebuilds the slice and swaps it in
+    void auditionSlice (int role, int id);
+    void makeMain (int role, int id);
 
     // ---- recordings ----
     void loadRecording (const juce::File& file);                  // analyses on a background thread
@@ -107,6 +133,15 @@ private:
     juce::String recStatus;
     std::atomic<float> recProgress { 0.f };
     std::array<std::vector<int>, nodal::numRoles> savedSynthOrder, savedRecOrder;
+
+    // sample editor: copies of the pools for the message thread (slices are immutable once made), and the edits
+    std::mutex mtLock;
+    std::array<nodal::Pool, nodal::numRoles> mtRec, mtSynth;
+    std::map<std::string, nodal::SliceEdit> sliceEdits;          // "rec_kick_14" -> edit
+    SliceEditorView sliceEd;
+    static std::string editKey (bool rec, int role, int id) { return (rec ? "rec_" : "syn_") + roleKey (role).toStdString() + "_" + std::to_string (id); }
+    nodal::SliceEdit findEdit (bool rec, int role, int id);
+    nodal::SlicePtr findMt (bool rec, int role, int id);
 
     void timerCallback() override;
     void applyParams();

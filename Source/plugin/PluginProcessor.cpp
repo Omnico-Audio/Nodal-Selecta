@@ -92,6 +92,7 @@ void NodalProcessor::prepareToPlay (double sr, int block)
 {
     sampleRate = sr;
     player.prepare (sr, std::max (block, 512));
+    synthStretch.fill (0);   // the timer rebuilds the synth kit on the message thread, with any edits
     prepared = true;
 }
 
@@ -264,7 +265,15 @@ void NodalProcessor::timerCallback()
                 synthStretch[(size_t) r] = want;
                 auto fresh = makeSynthPool ((Role) r, sampleRate, want);
                 const double span = val (apvts, "span");
-                for (auto& sl : fresh) { measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span); }
+                for (auto& sl : fresh)
+                {
+                    sl->raw = std::make_shared<const std::vector<float>> (sl->data);
+                    sl->baseNat = sl->nat;
+                    const auto e = findEdit (false, r, sl->id);
+                    if (! e.isDefault()) { sl->edit = e; bakeSlice (*sl, *sl->raw, sl->baseNat, (Role) r); }
+                    measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span);
+                }
+                { const std::lock_guard<std::mutex> l (mtLock); mtSynth[(size_t) r] = fresh; }
                 post ([r, fresh] (Player& pl) mutable {
                     auto& cur = pl.synth[(size_t) r]; Pool next;
                     for (auto& sl : cur) for (auto& f : fresh) if (f->id == sl->id) next.push_back (f);
@@ -364,12 +373,14 @@ juce::String NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, co
         const int nc = (int) slot.candidates.size();
         if (recBatch == 0 || nc <= 8) for (int k = 0; k < std::min (nc, 8); ++k) picks.push_back (k);
         else
-        {
+        {   // slices you have edited stay in the set
+            for (int k = 0; k < nc && (int) picks.size() < 8; ++k) if (! findEdit (true, r, k + 1).isDefault()) picks.push_back (k);
             juce::Random rng ((juce::int64) recBatch * 7919 + r * 104729 + 17);
             std::vector<std::pair<double, int>> keyed;
             for (int k = 0; k < nc; ++k) keyed.push_back ({ std::pow (rng.nextDouble(), 1.0 / (1.0 + (nc - k) * 2.0 / nc)), k });   // weighted draw
             std::sort (keyed.begin(), keyed.end(), [] (auto& a, auto& b) { return a.first > b.first; });
-            for (int k = 0; k < 8; ++k) picks.push_back (keyed[(size_t) k].second);
+            for (auto& kv : keyed)
+                if ((int) picks.size() < 8 && std::find (picks.begin(), picks.end(), kv.second) == picks.end()) picks.push_back (kv.second);
             std::sort (picks.begin(), picks.end());
         }
         if (nc <= 8 && recBatch > 0) few.add (juce::String (roleName ((Role) r)) + " " + juce::String (nc));
@@ -378,27 +389,124 @@ juce::String NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, co
             const int idx = slot.candidates[(size_t) pick];
             auto csl = res.slices[(size_t) idx];
             chopper::Engine::trimTail (csl, sr);
-            const int64_t start = csl.startSample;
+            const auto e = findEdit (true, r, pick + 1);
+            const int64_t start = juce::jlimit<int64_t> (0, reader->lengthInSamples - 1, csl.startSample + (int64_t) std::llround (e.shift * sr));
             const int len = (int) std::min<int64_t> ((int64_t) (relMaxSeconds ((Role) r) * sr), reader->lengthInSamples - start);
             if (len <= 16) continue;
             buf.setSize ((int) reader->numChannels, len, false, false, true);
             reader->read (&buf, 0, len, start, true, true);
+            std::vector<float> mono ((size_t) len, 0.f);
+            for (int c = 0; c < buf.getNumChannels(); ++c) { auto* d = buf.getReadPointer (c); for (int i = 0; i < len; ++i) mono[(size_t) i] += d[i] / (float) buf.getNumChannels(); }
             auto sl = std::make_shared<Slice>();
-            sl->id = pick + 1; sl->sampleRate = sr; sl->data.assign ((size_t) len, 0.f);
-            for (int c = 0; c < buf.getNumChannels(); ++c) { auto* d = buf.getReadPointer (c); for (int i = 0; i < len; ++i) sl->data[(size_t) i] += d[i] / (float) buf.getNumChannels(); }
-            sl->nat = std::min ((double) csl.lengthSamples(), (double) len) / sr;
-            normalizePeak (sl->data, kRoleDb[r], (size_t) (sl->nat * sr));
-            sl->delay = onsetDelaySeconds (sl->data, sr);
+            sl->id = pick + 1; sl->sampleRate = sr; sl->edit = e;
+            sl->srcStartSec = (double) csl.startSample / sr;
+            sl->baseNat = std::min ((double) csl.lengthSamples(), (double) len) / sr;
+            bakeSlice (*sl, mono, sl->baseNat, (Role) r);
             sl->f0 = csl.features.pitchStrength >= 0.35f ? csl.features.pitchHz : 0;
-            sl->name = (mmss ((double) csl.onsetSample / sr) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
+            sl->name = (mmss ((double) start / sr) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
             measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span);
             pools[(size_t) r].push_back (sl);
         }
         reorder (pools[(size_t) r], savedRecOrder[(size_t) r]);
     }
+    { const std::lock_guard<std::mutex> l (mtLock); mtRec = pools; }
     post ([pools] (Player& pl) mutable { pl.rec = std::move (pools); pl.spanChanged(); });
     return few.isEmpty() ? juce::String ("every role has fresh picks")
                          : "these roles have 8 or fewer matches, so they keep the same sounds: " + few.joinIntoString (", ");
+}
+
+SliceEdit NodalProcessor::findEdit (bool rec, int role, int id)
+{
+    const std::lock_guard<std::mutex> l (mtLock);
+    auto it = sliceEdits.find (editKey (rec, role, id));
+    return it != sliceEdits.end() ? it->second : SliceEdit();
+}
+SlicePtr NodalProcessor::findMt (bool rec, int role, int id)
+{
+    const std::lock_guard<std::mutex> l (mtLock);
+    for (auto& sl : (rec ? mtRec : mtSynth)[(size_t) role]) if (sl->id == id) return sl;
+    return nullptr;
+}
+
+bool NodalProcessor::openSliceEditor (int role, int id, bool rec)
+{
+    auto base = findMt (rec, role, id);
+    if (! base) return false;
+    SliceEditorView v;
+    v.open = true; v.rec = rec; v.role = role; v.id = id; v.edit = base->edit; v.natSec = base->baseNat;
+    v.name = juce::String::fromUTF8 (base->name.c_str());
+    if (rec)
+    {
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (recFile));
+        if (! reader) return false;
+        v.sr = reader->sampleRate;
+        v.analyserStartSec = base->srcStartSec;
+        const auto from = (int64_t) std::max (0.0, (base->srcStartSec - 8) * v.sr);
+        const auto to = std::min<int64_t> (reader->lengthInSamples, (int64_t) ((base->srcStartSec + 8 + relMaxSeconds ((Role) role)) * v.sr));
+        const int len = (int) std::max<int64_t> (0, to - from);
+        juce::AudioBuffer<float> buf ((int) reader->numChannels, len);
+        reader->read (&buf, 0, len, from, true, true);
+        v.context.assign ((size_t) len, 0.f);
+        for (int c = 0; c < buf.getNumChannels(); ++c) { auto* d = buf.getReadPointer (c); for (int i = 0; i < len; ++i) v.context[(size_t) i] += d[i] / (float) buf.getNumChannels(); }
+        v.contextStartSec = (double) from / v.sr;
+        if (session)
+            for (auto& sl : session->getResult().slices)
+                if (sl.startSample >= from && sl.startSample < to) v.hitsSec.push_back ((double) sl.startSample / v.sr);
+        std::sort (v.hitsSec.begin(), v.hitsSec.end());
+    }
+    else
+    {
+        if (! base->raw) return false;
+        v.sr = base->sampleRate; v.context = *base->raw; v.contextStartSec = 0; v.analyserStartSec = 0;
+    }
+    sliceEd = std::move (v);
+    return true;
+}
+
+void NodalProcessor::setSliceEdit (const SliceEdit& e, bool audition)
+{
+    auto& v = sliceEd;
+    if (! v.open) return;
+    auto base = findMt (v.rec, v.role, v.id);
+    if (! base) return;
+    v.edit = e;
+    if (! v.rec) v.edit.shift = 0;
+    const double maxShift = v.contextEndSec() - 0.02 - v.analyserStartSec, minShift = v.contextStartSec - v.analyserStartSec;
+    v.edit.shift = juce::jlimit (minShift, std::max (minShift, maxShift), v.edit.shift);
+    const auto from = (size_t) std::max<int64_t> (0, (int64_t) std::llround ((v.startSec() - v.contextStartSec) * v.sr));
+    std::vector<float> src (v.context.begin() + (std::ptrdiff_t) std::min (from, v.context.size()), v.context.end());
+    if (src.size() < 16) return;
+    auto sl = std::make_shared<Slice> (*base);
+    sl->edit = v.edit;
+    bakeSlice (*sl, src, v.natSec, (Role) v.role);
+    measureForFit (*sl, (Role) v.role); applySpan (*sl, (Role) v.role, val (apvts, "span"));
+    if (v.rec) sl->name = (mmss (v.startSec()) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
+    {
+        const std::lock_guard<std::mutex> l (mtLock);
+        auto& P = (v.rec ? mtRec : mtSynth)[(size_t) v.role];
+        for (auto& x : P) if (x->id == v.id) x = sl;
+        if (v.edit.isDefault()) sliceEdits.erase (editKey (v.rec, v.role, v.id)); else sliceEdits[editKey (v.rec, v.role, v.id)] = v.edit;
+    }
+    const int role = v.role, id = v.id; const bool rec = v.rec;
+    post ([sl, role, id, rec, audition] (Player& pl) {
+        auto& P = (rec ? pl.rec : pl.synth)[(size_t) role];
+        for (size_t i = 0; i < P.size(); ++i)
+            if (P[i]->id == id) { P[i] = sl; pl.spanChanged(); if (audition && pl.useRec == rec) pl.audition ((Role) role, (int) i); break; }
+    });
+}
+
+void NodalProcessor::auditionSlice (int role, int id)
+{
+    post ([role, id] (Player& pl) { auto& P = pl.pool ((Role) role); for (size_t i = 0; i < P.size(); ++i) if (P[i]->id == id) { pl.audition ((Role) role, (int) i); break; } });
+}
+
+void NodalProcessor::makeMain (int role, int id)
+{
+    post ([role, id] (Player& pl) {
+        auto& P = pl.pool ((Role) role);
+        for (size_t i = 1; i < P.size(); ++i)
+            if (P[i]->id == id) { auto sl = P[i]; P.erase (P.begin() + (std::ptrdiff_t) i); P.insert (P.begin(), sl); pl.spanChanged(); pl.audition ((Role) role, 0); break; }
+    });
 }
 
 void NodalProcessor::reorder (Pool& p, const std::vector<int>& ids)
@@ -421,6 +529,20 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
     extra.setProperty ("uiTab", uiTab, nullptr);
     extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
     extra.setProperty ("recBatch", recBatch, nullptr);
+    {
+        juce::ValueTree eds ("edits");
+        const std::lock_guard<std::mutex> l (mtLock);
+        for (auto& [k, e] : sliceEdits)
+        {
+            juce::ValueTree t ("e");
+            t.setProperty ("key", juce::String (k), nullptr); t.setProperty ("shift", e.shift, nullptr);
+            t.setProperty ("a", e.attackMs, nullptr); t.setProperty ("h", e.holdMs, nullptr); t.setProperty ("d", e.decayMs, nullptr); t.setProperty ("s", e.sustain, nullptr);
+            t.setProperty ("rev", e.reverse, nullptr); t.setProperty ("trim", e.trimDb, nullptr);
+            t.setProperty ("ft", e.filter, nullptr); t.setProperty ("ff", e.freq, nullptr); t.setProperty ("fq", e.q, nullptr); t.setProperty ("fg", e.filterDb, nullptr);
+            eds.appendChild (t, nullptr);
+        }
+        extra.appendChild (eds, nullptr);
+    }
     const auto snap = snapshot();
     for (int r = 0; r < numRoles; ++r)
     {
@@ -443,6 +565,18 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     if (extra.isValid()) state.removeChild (extra, nullptr);
     apvts.replaceState (state);
     if (! extra.isValid()) return;
+    {
+        const std::lock_guard<std::mutex> l (mtLock);
+        sliceEdits.clear();
+        for (auto t : extra.getChildWithName ("edits"))
+        {
+            SliceEdit e;
+            e.shift = t["shift"]; e.attackMs = t["a"]; e.holdMs = t["h"]; e.decayMs = t["d"]; e.sustain = t.getProperty ("s", 1.0);
+            e.reverse = t["rev"]; e.trimDb = t["trim"]; e.filter = t["ft"]; e.freq = t.getProperty ("ff", 1000.0); e.q = t.getProperty ("fq", 0.707); e.filterDb = t["fg"];
+            sliceEdits[t["key"].toString().toStdString()] = e;
+        }
+    }
+    synthStretch.fill (0);   // rebuild the synth kit with the restored edits
     const bool orderIsRec = extra["orderIsRec"];
     for (int r = 0; r < numRoles; ++r)
     {

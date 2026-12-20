@@ -26,10 +26,11 @@ void Biquad::set (Type t, double f, double sr, double q, double gainDb)
     f = std::min (f, sr * 0.45);
     const double w = 2 * PI * f / sr, cw = std::cos (w), sw = std::sin (w);
     double B0, B1, B2, A0, A1, A2;
-    if (t == Type::HighPass || t == Type::LowPass)
+    if (t == Type::HighPass || t == Type::LowPass || t == Type::BandPass)
     {
         const double alpha = sw / (2 * q);
-        if (t == Type::LowPass) { B0 = (1 - cw) / 2; B1 = 1 - cw; B2 = (1 - cw) / 2; }
+        if (t == Type::BandPass) { B0 = alpha; B1 = 0; B2 = -alpha; }
+        else if (t == Type::LowPass) { B0 = (1 - cw) / 2; B1 = 1 - cw; B2 = (1 - cw) / 2; }
         else { B0 = (1 + cw) / 2; B1 = -(1 + cw); B2 = (1 + cw) / 2; }
         A0 = 1 + alpha; A1 = -2 * cw; A2 = 1 - alpha;
     }
@@ -46,6 +47,60 @@ void Biquad::set (Type t, double f, double sr, double q, double gainDb)
     }
     b0 = B0 / A0; b1 = B1 / A0; b2 = B2 / A0; a1 = A1 / A0; a2 = A2 / A0;
 }
+double Biquad::magnitudeAt (double f, double sr) const
+{
+    const double w = 2 * PI * f / sr;
+    const double cr = std::cos (w), ci = -std::sin (w), c2r = std::cos (2 * w), c2i = -std::sin (2 * w);   // z^-1, z^-2
+    const double nr = b0 + b1 * cr + b2 * c2r, ni = b1 * ci + b2 * c2i;
+    const double dr = 1 + a1 * cr + a2 * c2r, di = a1 * ci + a2 * c2i;
+    return std::sqrt ((nr * nr + ni * ni) / std::max (1e-18, dr * dr + di * di));
+}
+
+double SliceEdit::envAt (double t) const
+{
+    const double a = attackMs / 1000, h = holdMs / 1000, d = decayMs / 1000;
+    if (t < a) return t / a;
+    if (t < a + h || d <= 0) return 1;
+    if (t < a + h + d) return 1 + (sustain - 1) * (t - a - h) / d;
+    return sustain;
+}
+
+bool editFilter (const SliceEdit& e, double sr, Biquad& b)
+{
+    if (e.filter <= 0) return false;
+    using T = Biquad::Type;
+    const T t = e.filter == 1 ? T::HighPass : e.filter == 2 ? T::BandPass : e.filter == 3 ? T::LowPass : T::Peaking;
+    b.set (t, std::clamp (e.freq, 20.0, 20000.0), sr, std::clamp (e.q, 0.2, 18.0), e.filter == 4 ? e.filterDb : 0);
+    return true;
+}
+
+void bakeSlice (Slice& out, const std::vector<float>& src, double natSec, Role r)
+{
+    const auto& e = out.edit;
+    const double sr = out.sampleRate;
+    std::vector<float> d (src.begin(), src.begin() + (std::ptrdiff_t) std::min (src.size(), (size_t) (relMaxSeconds (r) * sr)));
+    const size_t natN = std::min (d.size(), (size_t) std::max (1.0, natSec * sr));
+    normalizePeak (d, kRoleDb[(int) r], natN);
+    if (e.reverse)
+    {   // the natural part, played backwards (the recording after it would not make sense reversed)
+        d.resize (natN);
+        std::reverse (d.begin(), d.end());
+    }
+    Biquad b;
+    if (editFilter (e, sr, b))
+    {
+        const float makeup = e.filter == 4 ? 1.f : (float) std::pow (10.0, e.filterDb / 20);
+        for (auto& x : d) x = b.process (x) * makeup;
+    }
+    if (e.attackMs > 0 || e.decayMs > 0)
+        for (size_t i = 0; i < d.size(); ++i) d[i] *= (float) e.envAt (i / sr);
+    out.data = std::move (d);
+    out.nat = std::min ((double) natN, (double) out.data.size()) / sr;
+    out.delay = onsetDelaySeconds (out.data, sr);
+    out.trimGain = std::pow (10.0, e.trimDb / 20);
+    out.measured = false;
+}
+
 void RoleFilters::prepare (Role r, double sr)
 {
     const auto& c = roleChain (r);

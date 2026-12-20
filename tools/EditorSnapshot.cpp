@@ -14,7 +14,7 @@ int main (int argc, char** argv)
     p.prepareToPlay (48000, 512);
     const juce::String mode = argc > 2 ? argv[2] : "";
     auto set = [&] (const char* id, float v) { auto* prm = p.apvts.getParameter (id); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
-    if (mode == "rec" || mode == "refresh")
+    if (mode == "rec" || mode == "refresh" || mode == "edit")
     {
         test::SceneBuilder sb (48000.0, 180.0, 5);
         sb.addAmbience (-52.f);
@@ -45,7 +45,19 @@ int main (int argc, char** argv)
     for (int i = 0; i < 1100; ++i) { p.processBlock (buf, midi); if (i % 50 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1); }
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     auto* e = dynamic_cast<NodalEditor*> (ed.get());
-    if (mode == "rec" || mode == "kit" || mode == "refresh") e->showTab (1);
+    if (mode == "rec" || mode == "kit" || mode == "refresh" || mode == "edit" || mode == "editsyn") e->showTab (1);
+    if (mode == "edit" || mode == "editsyn")
+    {   // open the kick's main slice and give it an envelope and a filter
+        e->tick();
+        const auto snap = p.snapshot();
+        e->openSliceEditor (0, snap.poolIds[0].empty() ? 1 : snap.poolIds[0][0]);
+        nodal::SliceEdit x = p.sliceEditor().edit;
+        x.attackMs = 4; x.holdMs = 60; x.decayMs = 180; x.sustain = 0.35; x.filter = 3; x.freq = 2400; x.q = 1.2; x.filterDb = 2;
+        if (mode == "edit") x.shift = 0.12;
+        p.setSliceEdit (x, false);
+        e->openSliceEditor (0, p.sliceEditor().id);   // re-open so the panel shows the edit
+        for (int i = 0; i < 6; ++i) { juce::AudioBuffer<float> bb (2, 512); juce::MidiBuffer mm; p.processBlock (bb, mm); juce::MessageManager::getInstance()->runDispatchLoopUntil (40); }
+    }
     for (int i = 0; i < 3; ++i) e->tick();
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     juce::File out (argv[1]); out.deleteFile();

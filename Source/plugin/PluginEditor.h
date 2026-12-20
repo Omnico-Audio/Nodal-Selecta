@@ -91,6 +91,61 @@ private:
     NodalView& ed;
 };
 
+/** A drag value for things that aren't plugin parameters (the sample editor's per-slice settings). */
+class EditKnob : public juce::Component
+{
+public:
+    EditKnob (juce::String label, juce::NormalisableRange<float> range, float resetValue, std::function<juce::String (float)> fmt, bool bipolar = false);
+    std::function<float()> get;
+    std::function<void (float, bool finished)> set;
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+private:
+    juce::String label; juce::NormalisableRange<float> range; float reset; std::function<juce::String (float)> fmt; bool bipolar;
+    float startNorm = 0; bool dragging = false;
+};
+
+/** The sample editor: one slice at a time, opened by double-clicking its number on the Kit tab. A zoomable
+    view of the recording around the slice (drag to move its start, scroll to zoom), envelope handles, filter,
+    reverse and gain trim. Changes rebuild the slice and swap it into the kit. */
+class SampleEditorPanel : public juce::Component, private juce::Timer
+{
+public:
+    explicit SampleEditorPanel (NodalView&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void opened();                                   // a new slice was opened: reset the view
+private:
+    NodalView& ed;
+    juce::TextButton prevHitB { juce::String::fromUTF8 ("\xe2\x80\xb9 hit") }, nextHitB { juce::String::fromUTF8 ("hit \xe2\x80\xba") }, reverseB { "Reverse" },
+        resetB { "Reset" }, mainB { "Make main" }, playB { "Play" }, closeB { "Close" };
+    std::array<juce::TextButton, 5> filterB;
+    std::vector<std::unique_ptr<EditKnob>> knobs;
+    juce::Rectangle<int> header, wave, plot;
+    double viewStart = 0, viewLen = 2;               // seconds, in recording time
+    enum class Drag { none, scrub, attack, hold, decay, release } drag = Drag::none;
+    double dragShift0 = 0, dragA0 = 0, dragH0 = 0, dragD0 = 0, dragS0 = 1;
+    nodal::SliceEdit live;                           // what is drawn while dragging
+    bool dirty = false, auditionWhenApplied = false; // apply() waits for the timer, so knob drags stay light
+    void timerCallback() override;
+    void apply (bool audition) { dirty = true; auditionWhenApplied |= audition; }
+    void applyNow();
+    float xOf (double sec) const;
+    double secOf (float x) const;
+    Drag hitTest (juce::Point<float>) const;
+    double heardSec() const;
+    void jumpHit (int dir);
+};
+
 class NodalView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
@@ -105,7 +160,13 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override;
     void tick() { timerCallback(); }       // for the snapshot tool
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     bool shownPresetValid() const;
+    void openSliceEditor (int role, int id);
+    void closeSliceEditor();
+    int editingRole() const { return proc.sliceEditor().open ? proc.sliceEditor().role : -1; }
+    void updateKitVisibility();
+    int rowY (int role) const;
 
     NodalProcessor& proc;
     NodalProcessor::Snapshot snap;
@@ -148,6 +209,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> memLenA;
     std::array<juce::TextButton, nodal::numRoles> snapB;
     std::vector<std::unique_ptr<juce::TextButton>> chips;
+    std::unique_ptr<SampleEditorPanel> sampleEd;
+    juce::Rectangle<int> sampleEdArea;
     std::unique_ptr<juce::FileChooser> chooser;
     bool seedLocked = false, dragOver = false;
     juce::String hint;
@@ -174,6 +237,7 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (NCol::bg); }
     void tick() { view.tick(); }
     void showTab (int t) { view.showTab (t); }
+    void openSliceEditor (int role, int id) { view.openSliceEditor (role, id); }
     static constexpr int designW = 1240, designH = 870;   // the Kit tab; the Macros tab is shorter
     void applyScale (float scale);
 private:

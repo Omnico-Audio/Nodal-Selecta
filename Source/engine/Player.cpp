@@ -158,7 +158,7 @@ void Player::queueBar (int64_t tb, double bpm)
         double dr = S.drift > 0 ? (hashUnit ({ engine.seed, e.lane, tb, e.tick, 61 }) * 2 - 1) * S.drift : 0;
         if (L.role == Role::TomBell) dr = std::clamp (dr, -0.35, 0.35); // no melodies from bells (mapping rule)
         rate *= baseRate (*sl, L.role) * std::pow (2.0, dr / 12);
-        double gain = std::pow (e.v, 1.6) * (fitOn ? sl->fitGain : 1.0);
+        double gain = std::pow (e.v, 1.6) * (fitOn ? sl->fitGain : 1.0) * sl->trimGain;
         double off = std::min (e.startMs / 1000, sl->seconds() * 0.5);
         double dur = sl->seconds() - off;
         if (e.excerpt && L.role == Role::Texture) dur = std::min (dur, 4 * 60 / bpm * (1 + (e.v > 0.5 ? 1 : 0)));
@@ -270,7 +270,7 @@ void Player::audition (Role r, int rank)
     auto& P = pool (r); if (P.empty()) return;
     auto sl = P[(size_t) std::clamp (rank, 0, (int) P.size() - 1)];
     Item it; it.lane = -1 - (int) r; it.role = r; it.slice = sl; it.rate = baseRate (*sl, r); it.bend = sound[(size_t) r].bend; it.bendSec = std::max (0.001, sound[(size_t) r].slopeMs / 1000);
-    it.gain = 0.9 * (fitOn ? sl->fitGain : 1.0); it.playLen = std::min (sl->seconds(), heardSeconds (*sl, r) * it.rate); it.texture = r == Role::Texture;
+    it.gain = 0.9 * (fitOn ? sl->fitGain : 1.0) * sl->trimGain; it.playLen = std::min (sl->seconds(), heardSeconds (*sl, r) * it.rate); it.texture = r == Role::Texture;
     startVoice (it, 0);
 }
 

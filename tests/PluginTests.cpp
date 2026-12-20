@@ -1,6 +1,7 @@
 // Plugin-level checks without a DAW: the processor builds, plays its internal clock, saves and restores state.
 #include "PluginProcessor.h"
 #include <cstdio>
+#include <cmath>
 
 struct FakeHost : juce::AudioPlayHead
 {
@@ -41,6 +42,37 @@ int main()
     NodalProcessor q; q.setStateInformation (state.getData(), (int) state.getSize());
     check (std::abs (q.apvts.getRawParameterValue ("density")->load() - 0.8f) < 1e-3, "density survives save and restore");
     check ((int) q.apvts.getRawParameterValue ("seed")->load() == 4321, "seed survives save and restore");
+
+    {   // Sample editor: edit a synth slice, play it, and keep the edit through save and restore
+        NodalProcessor e;
+        e.setPlayConfigDetails (0, 2, 48000, 512);
+        e.prepareToPlay (48000, 512);
+        juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
+        for (int i = 0; i < 4; ++i) { e.processBlock (b, m); juce::MessageManager::getInstance()->runDispatchLoopUntil (40); }   // timer builds the synth kit
+        check (e.openSliceEditor (1, 2, false), "the sample editor opens a synth slice");
+        nodal::SliceEdit x = e.sliceEditor().edit;
+        x.reverse = true; x.attackMs = 10; x.decayMs = 100; x.sustain = 0.3; x.filter = 1; x.freq = 400; x.trimDb = -3;
+        e.setSliceEdit (x, true);
+        bool finite = true; float peak = 0;
+        auto* prm = e.apvts.getParameter ("play"); prm->setValueNotifyingHost (1.f);
+        for (int i = 0; i < 400; ++i)
+        {
+            e.processBlock (b, m);
+            for (int c = 0; c < 2; ++c) for (int k = 0; k < 512; ++k) { const float v = b.getSample (c, k); finite &= std::isfinite (v); peak = std::max (peak, std::abs (v)); }
+        }
+        check (finite && peak < 1.0f, "an edited slice plays cleanly");
+        juce::MemoryBlock st; e.getStateInformation (st);
+        NodalProcessor f;
+        f.setPlayConfigDetails (0, 2, 48000, 512);
+        f.prepareToPlay (48000, 512);
+        f.setStateInformation (st.getData(), (int) st.getSize());
+        for (int i = 0; i < 4; ++i) { f.processBlock (b, m); juce::MessageManager::getInstance()->runDispatchLoopUntil (40); }
+        const bool reopened = f.openSliceEditor (1, 2, false);
+        const auto& y = f.sliceEditor().edit;
+        check (reopened && y.reverse && std::abs (y.attackMs - 10) < 1e-6 && y.filter == 1 && std::abs (y.trimDb + 3) < 1e-6, "slice edits survive save and restore");
+        x = {}; e.setSliceEdit (x, false);
+        check (e.sliceEditor().edit.isDefault(), "Reset returns the slice to as it was made");
+    }
 
     {   // As a VST3: the DAW alone starts and stops Nodal, at its tempo times Rate
         juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3);

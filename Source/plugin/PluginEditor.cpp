@@ -18,6 +18,11 @@ static const char* kResName (int res)
     switch (res) { case 840: return "1/4"; case 420: return "1/8"; case 210: return "1/16"; case 105: return "1/32"; case 280: return "1/8T";
                    case 140: return "1/16T"; case 168: return "1/16Q"; case 120: return "1/16S"; default: return ""; }
 }
+static juce::String clockText (double sec)   // m:ss.cc
+{
+    const int cs = (int) std::lround (std::max (0.0, sec) * 100);
+    return juce::String (cs / 6000) + ":" + juce::String ((cs / 100) % 60).paddedLeft ('0', 2) + "." + juce::String (cs % 100).paddedLeft ('0', 2);
+}
 static juce::String fmtMs (double ms) { return ms < 1000 ? juce::String ((int) std::lround (ms)) + " ms" : juce::String (ms / 1000, ms < 9995 ? 2 : 1) + " s"; }
 
 //==============================================================================
@@ -510,6 +515,8 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     }
     addAndMakeVisible (grid);
     addAndMakeVisible (history);
+    sampleEd = std::make_unique<SampleEditorPanel> (*this);
+    addChildComponent (*sampleEd);
     for (auto* b : { &tabMacrosB, &tabKitB }) { b->getProperties().set ("chip", true); b->getProperties().set ("size", 13.f); addAndMakeVisible (*b); }
     tabMacrosB.onClick = [this] { showTab (0); };
     tabKitB.onClick = [this] { showTab (1); };
@@ -647,12 +654,54 @@ void NodalView::rebuildChips()
             };
             b->addMouseListener (this, false);
             addChildComponent (*b);
-            b->setVisible (tab == 1);
             b->setWantsKeyboardFocus (false); b->setMouseClickGrabsKeyboardFocus (false);
             chips.push_back (std::move (b));
         }
     }
+    // a refresh or a kit switch can take away the slice being edited
+    if (editingRole() >= 0)
+    {
+        const auto& v = proc.sliceEditor();
+        const auto& ids = snap.poolIds[(size_t) v.role];
+        if (v.rec != (snap.useRec && snap.recReady) || std::find (ids.begin(), ids.end(), v.id) == ids.end()) proc.closeSliceEditor();
+    }
+    updateKitVisibility();
     resized();
+}
+
+void NodalView::updateKitVisibility()
+{
+    const int er = editingRole();
+    auto shown = [&] (int r) { return tab == 1 && (er < 0 || r == er); };
+    for (int r = 0; r < numRoles; ++r)
+    {
+        for (int k = 0; k < 5; ++k) kitEnc[(size_t) (r * 5 + k)]->setVisible (shown (r));
+        snapB[(size_t) r].setVisible (shown (r));
+    }
+    for (auto& c : chips) c->setVisible (shown ((int) c->getProperties()["role"]));
+    if (sampleEd) sampleEd->setVisible (tab == 1 && er >= 0);
+}
+
+void NodalView::openSliceEditor (int role, int id)
+{
+    if (! proc.openSliceEditor (role, id, snap.useRec && snap.recReady)) return;
+    sampleEd->opened();
+    updateKitVisibility(); resized(); repaint();
+    proc.auditionSlice (role, id);
+}
+
+void NodalView::closeSliceEditor()
+{
+    proc.closeSliceEditor();
+    updateKitVisibility(); resized(); repaint();
+}
+
+void NodalView::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // double-click a slice number: open it in the sample editor
+    auto* b = dynamic_cast<juce::TextButton*> (e.eventComponent);
+    if (! b || ! (bool) b->getProperties()["chip"]) return;
+    openSliceEditor ((int) b->getProperties()["role"], b->getButtonText().getIntValue());
 }
 
 void NodalView::showTab (int t)
@@ -664,9 +713,7 @@ void NodalView::showTab (int t)
     memLen.setVisible (m);
     for (auto* b : { &synthB, &recB, &fitB, &loadB, &refreshB }) b->setVisible (! m);
     spanEnc->setVisible (! m);
-    for (auto& e : kitEnc) e->setVisible (! m);
-    for (auto& b : snapB) b.setVisible (! m);
-    for (auto& c : chips) c->setVisible (! m);
+    updateKitVisibility();
     tabMacrosB.setToggleState (m, juce::dontSendNotification);
     tabKitB.setToggleState (! m, juce::dontSendNotification);
     setSize (NodalEditor::designW, contentHeight());
@@ -760,6 +807,19 @@ void NodalView::paint (juce::Graphics& g)
         return;
     }
     // kit
+    const int er = editingRole();
+    if (er >= 0)
+    {
+        const int y = kitArea.getBottom() + 6;
+        g.setColour (NCol::role (er)); g.fillRect (X, y + kitRowH / 2 - 3, 6, 6);
+        g.setColour (NCol::ink); g.setFont (NCol::font (13.f));
+        g.drawText (roleName ((Role) er), X + 14, y, 80, kitRowH, juce::Justification::centredLeft);
+        g.setColour (NCol::faint); g.fillRect (X, y + kitRowH + 2, getWidth() - 2 * X, 1);
+        g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+        g.drawText (U8 ("double-click another number to edit it \xc2\xb7 drag the handles: attack, hold, decay and sustain, release \xc2\xb7 shift = fine, no snapping"),
+                    X, getHeight() - 20, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
+        return;
+    }
     g.setColour (dragOver ? NCol::acc : NCol::beat);
     const float dash[] = { 4.f, 3.f };
     juce::Path pth; pth.addRectangle (dropArea.toFloat()); juce::Path dashed; juce::PathStrokeType (1.f).createDashedStroke (dashed, pth, dash, 2); g.fillPath (dashed);
@@ -780,7 +840,7 @@ void NodalView::paint (juce::Graphics& g)
         g.drawText (roleName ((Role) r), X + 14, y, 80, kitRowH, juce::Justification::centredLeft);
     }
     g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
-    g.drawText (U8 ("upright triangle = main sample, tilted = alternative \xc2\xb7 click = hear \xc2\xb7 right-click = make it the main sample \xc2\xb7 drag the encoders, double-click to reset"),
+    g.drawText (U8 ("upright triangle = main sample, tilted = alternative \xc2\xb7 click = hear \xc2\xb7 right-click = make it the main sample \xc2\xb7 double-click = edit \xc2\xb7 drag the encoders, double-click to reset"),
                 X, poolsArea.getBottom() + 2, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
 }
 
@@ -841,14 +901,24 @@ void NodalView::resized()
         int role = 0, seen = 0;
         for (int r = 0; r < numRoles; ++r) { const int n = (int) snap.poolIds[(size_t) r].size(); if (&c - &chips[0] < seen + n) { role = r; break; } seen += n; }
         const int k = perRole[(size_t) role]++;
-        c->setBounds (chipsX + k * 34, poolsArea.getY() + role * kitRowH + 3, 32, kitRowH - 6);
+        c->setBounds (chipsX + k * 34, rowY (role) + 3, 32, kitRowH - 6);
     }
     for (int r = 0; r < numRoles; ++r)
     {
-        const int y = poolsArea.getY() + r * kitRowH + 2;
+        const int y = rowY (r) + 2;
         for (int k = 0; k < 5; ++k) kitEnc[(size_t) (r * 5 + k)]->setBounds (encX + k * (encW + 12), y, encW, 28);
         snapB[(size_t) r].setBounds (getWidth() - X - 62, y, 62, 28);
     }
+    const int edTop = kitArea.getBottom() + 6 + kitRowH + 10;
+    sampleEdArea = { X, edTop, W, getHeight() - edTop - 26 };
+    if (sampleEd) sampleEd->setBounds (sampleEdArea);
+}
+
+int NodalView::rowY (int r) const
+{
+    const int er = editingRole();
+    if (er >= 0) return kitArea.getBottom() + 6;   // only the edited role is shown, at the top
+    return poolsArea.getY() + r * kitRowH;
 }
 
 void NodalView::mouseDown (const juce::MouseEvent& e)
@@ -898,4 +968,358 @@ void NodalEditor::resized()
     proc.uiScale = scale;
     view.setTransform (juce::AffineTransform::scale (scale));
     view.setBounds (0, 0, designW, view.contentHeight());
+}
+
+//==============================================================================
+EditKnob::EditKnob (juce::String l, juce::NormalisableRange<float> r, float rs, std::function<juce::String (float)> f, bool bi)
+    : label (std::move (l)), range (r), reset (rs), fmt (std::move (f)), bipolar (bi)
+{
+    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+}
+void EditKnob::paint (juce::Graphics& g)
+{
+    const float v = get ? get() : reset;
+    auto b = getLocalBounds();
+    g.setFont (NCol::font (10.f)); g.setColour (NCol::mute);
+    g.drawText (label, b.removeFromTop (14), juce::Justification::centredLeft);
+    g.setColour (NCol::ink2); g.setFont (NCol::font (11.f));
+    g.drawText (fmt (v), getLocalBounds().removeFromTop (14), juce::Justification::centredRight);
+    const float th = 4.f, y = (float) getHeight() - 6.f;
+    const auto tr = juce::Rectangle<float> (0, y - th / 2, (float) getWidth(), th);
+    g.setColour (NCol::track); g.fillRoundedRectangle (tr, th / 2);
+    const float pos = range.convertTo0to1 (juce::jlimit (range.start, range.end, v)) * (float) getWidth();
+    const float a = bipolar ? juce::jmin (pos, getWidth() * 0.5f) : 0.f, e = bipolar ? juce::jmax (pos, getWidth() * 0.5f) : pos;
+    g.setColour (NCol::acc); g.fillRoundedRectangle (juce::Rectangle<float> (a, tr.getY(), juce::jmax (0.f, e - a), th), th / 2);
+    g.setColour (dragging ? NCol::acc : NCol::ink);
+    g.fillRect (juce::Rectangle<float> (2.f, 10.f).withCentre ({ juce::jlimit (1.f, getWidth() - 1.f, pos), tr.getCentreY() }));
+}
+void EditKnob::mouseDown (const juce::MouseEvent&) { startNorm = range.convertTo0to1 (juce::jlimit (range.start, range.end, get ? get() : reset)); dragging = true; repaint(); }
+void EditKnob::mouseDrag (const juce::MouseEvent& e)
+{
+    const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 220.f * (e.mods.isShiftDown() ? 0.2f : 1.f);
+    if (set) set (range.convertFrom0to1 (juce::jlimit (0.f, 1.f, startNorm + d)), false);
+    repaint();
+}
+void EditKnob::mouseUp (const juce::MouseEvent&) { dragging = false; if (set) set (get ? get() : reset, true); repaint(); }
+void EditKnob::mouseDoubleClick (const juce::MouseEvent&) { if (set) set (reset, true); repaint(); }
+void EditKnob::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    const float n = juce::jlimit (0.f, 1.f, range.convertTo0to1 (get ? get() : reset) + (w.deltaY + w.deltaX) * 0.05f);
+    if (set) set (range.convertFrom0to1 (n), true);
+    repaint();
+}
+
+//==============================================================================
+static juce::NormalisableRange<float> skewed (float lo, float hi, float centre) { juce::NormalisableRange<float> r (lo, hi); r.setSkewForCentre (centre); return r; }
+
+SampleEditorPanel::SampleEditorPanel (NodalView& e) : ed (e)
+{
+    for (auto* b : { &prevHitB, &nextHitB, &reverseB, &resetB, &mainB, &playB, &closeB }) addAndMakeVisible (*b);
+    for (auto* b : { &playB, &closeB }) b->getProperties().set ("hi", true);
+    prevHitB.onClick = [this] { jumpHit (-1); };
+    nextHitB.onClick = [this] { jumpHit (1); };
+    prevHitB.setTooltip ("Move the start to the previous sound the analyser found");
+    nextHitB.setTooltip ("Move the start to the next sound the analyser found");
+    reverseB.onClick = [this] { live.reverse = ! live.reverse; apply (true); };
+    resetB.setTooltip ("Back to the slice as the analyser made it");
+    resetB.onClick = [this] { live = {}; apply (true); opened(); };
+    mainB.onClick = [this] { const auto& v = ed.proc.sliceEditor(); ed.proc.makeMain (v.role, v.id); };
+    playB.onClick = [this] { const auto& v = ed.proc.sliceEditor(); ed.proc.auditionSlice (v.role, v.id); };
+    closeB.onClick = [this] { ed.closeSliceEditor(); };
+    const char* fl[] = { "Off", "HP", "BP", "LP", "Peak" };
+    for (int i = 0; i < 5; ++i)
+    {
+        auto& b = filterB[(size_t) i]; b.setButtonText (fl[i]); b.getProperties().set ("chip", true); b.getProperties().set ("size", 11.f); addAndMakeVisible (b);
+        b.onClick = [this, i] { live.filter = i; apply (true); };
+    }
+    auto ms = [] (float v) { return fmtMs (v); };
+    auto add = [this] (const char* l, juce::NormalisableRange<float> r, float rs, std::function<juce::String (float)> f, std::function<double& (nodal::SliceEdit&)> field, bool bi = false) {
+        auto k = std::make_unique<EditKnob> (l, r, rs, std::move (f), bi);
+        k->get = [this, field] { return (float) field (live); };
+        k->set = [this, field] (float v, bool fin) { field (live) = v; apply (fin); };
+        addAndMakeVisible (*k); knobs.push_back (std::move (k));
+    };
+    add ("ATTACK", skewed (0, 500, 40), 0, ms, [] (nodal::SliceEdit& x) -> double& { return x.attackMs; });
+    add ("HOLD", skewed (0, 2000, 150), 0, ms, [] (nodal::SliceEdit& x) -> double& { return x.holdMs; });
+    add ("DECAY", skewed (0, 4000, 300), 0, [] (float v) { return v <= 0 ? juce::String ("off") : fmtMs (v); }, [] (nodal::SliceEdit& x) -> double& { return x.decayMs; });
+    add ("SUSTAIN", { 0, 1 }, 1, [] (float v) { return juce::String ((int) std::lround (v * 100)) + "%"; }, [] (nodal::SliceEdit& x) -> double& { return x.sustain; });
+    add ("TRIM", { -12, 12 }, 0, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }, [] (nodal::SliceEdit& x) -> double& { return x.trimDb; }, true);
+    add ("FREQ", skewed (20, 20000, 1000), 1000, [] (float v) { return v < 1000 ? juce::String ((int) v) + " Hz" : juce::String (v / 1000, 1) + " kHz"; }, [] (nodal::SliceEdit& x) -> double& { return x.freq; });
+    add ("Q", skewed (0.2f, 18, 1.5f), 0.707f, [] (float v) { return juce::String (v, 2); }, [] (nodal::SliceEdit& x) -> double& { return x.q; });
+    add ("GAIN", { -18, 18 }, 0, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }, [] (nodal::SliceEdit& x) -> double& { return x.filterDb; }, true);
+    NodalView::noKeyboardFocus (*this);
+    startTimerHz (20);
+}
+
+void SampleEditorPanel::opened()
+{
+    const auto& v = ed.proc.sliceEditor();
+    live = v.edit;
+    viewLen = juce::jlimit (0.25, 8.0, std::max (2.0, v.natSec * 1.5));
+    viewStart = v.rec ? v.startSec() - viewLen * 0.2 : 0;
+    const bool rec = v.rec;
+    prevHitB.setEnabled (rec); nextHitB.setEnabled (rec);
+    repaint();
+}
+
+void SampleEditorPanel::timerCallback()
+{
+    if (dirty && drag == Drag::none)
+    {
+        dirty = false;
+        applyNow();
+    }
+    reverseB.setToggleState (live.reverse, juce::dontSendNotification);
+    for (int i = 0; i < 5; ++i) filterB[(size_t) i].setToggleState (live.filter == i, juce::dontSendNotification);
+    for (size_t i = 5; i < knobs.size(); ++i) knobs[i]->setAlpha (live.filter == 0 ? 0.35f : 1.f);
+}
+void SampleEditorPanel::applyNow()
+{
+    ed.proc.setSliceEdit (live, auditionWhenApplied);
+    auditionWhenApplied = false;
+    live = ed.proc.sliceEditor().edit;   // the processor may clamp the start
+    repaint();
+}
+
+void SampleEditorPanel::resized()
+{
+    auto r = getLocalBounds();
+    header = r.removeFromTop (24);
+    {
+        auto h = header;
+        closeB.setBounds (h.removeFromRight (58)); playB.setBounds (h.removeFromRight (52)); mainB.setBounds (h.removeFromRight (94));
+        resetB.setBounds (h.removeFromRight (62)); reverseB.setBounds (h.removeFromRight (80)); h.removeFromRight (10);
+        nextHitB.setBounds (h.removeFromRight (64)); prevHitB.setBounds (h.removeFromRight (64));
+    }
+    r.removeFromTop (6);
+    auto right = r.removeFromRight (300); r.removeFromRight (16);
+    auto knobRow = r.removeFromBottom (32); r.removeFromBottom (8);
+    wave = r;
+    const int kw = (knobRow.getWidth() - 4 * 14) / 5;
+    for (int i = 0; i < 5; ++i) knobs[(size_t) i]->setBounds (knobRow.getX() + i * (kw + 14), knobRow.getY(), kw, 32);
+    auto chipsRow = right.removeFromTop (22);
+    for (auto& b : filterB) { b.setBounds (chipsRow.removeFromLeft (52)); chipsRow.removeFromLeft (2); }
+    right.removeFromTop (6);
+    auto fk = right.removeFromBottom (32); right.removeFromBottom (8);
+    plot = right;
+    const int fw = (fk.getWidth() - 2 * 12) / 3;
+    for (int i = 0; i < 3; ++i) knobs[(size_t) (5 + i)]->setBounds (fk.getX() + i * (fw + 12), fk.getY(), fw, 32);
+}
+
+float SampleEditorPanel::xOf (double sec) const { return (float) wave.getX() + (float) ((sec - viewStart) / viewLen) * (float) wave.getWidth(); }
+double SampleEditorPanel::secOf (float x) const { return viewStart + (x - wave.getX()) / (double) wave.getWidth() * viewLen; }
+double SampleEditorPanel::heardSec() const
+{
+    const auto& v = ed.proc.sliceEditor();
+    return std::min (ed.heardSeconds (v.role) * std::pow (2.0, ed.param ("tune_" + NodalProcessor::roleKey (v.role)) / 12), v.context.size() / v.sr);
+}
+
+void SampleEditorPanel::paint (juce::Graphics& g)
+{
+    const auto& v = ed.proc.sliceEditor();
+    if (! v.open) return;
+    const auto col = NCol::role (v.role);
+    g.setColour (col); g.fillRect (header.getX(), header.getCentreY() - 3, 6, 6);
+    g.setColour (NCol::ink); g.setFont (NCol::font (12.f, true));
+    const juce::String what = juce::String (roleName ((nodal::Role) v.role)).toUpperCase() + DOT + "SLICE " + juce::String (v.id);
+    g.drawText (what, header.withTrimmedLeft (14), juce::Justification::centredLeft);
+    g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
+    const int sx = header.getX() + 14 + (int) (what.length() * 7.6f) + 12;
+    juce::String info = v.rec ? "start " + clockText (v.startSec())
+                                 + (live.shift != 0 ? " (" + juce::String (live.shift > 0 ? "+" : "") + juce::String ((int) std::lround (live.shift * 1000)) + " ms)" : juce::String())
+                              : juce::String ("synth sound");
+    info << DOT << "drag the waveform to move the start, scroll to zoom";
+    g.drawText (info, sx, header.getY(), prevHitB.getX() - sx - 8, header.getHeight(), juce::Justification::centredLeft, true);
+
+    // ---- waveform ----
+    g.setColour (NCol::track); g.fillRect (wave);
+    const double start = v.rec ? v.contextStartSec + 0 : 0;
+    const double sliceStart = v.rec ? v.analyserStartSec + live.shift : 0;
+    const double heard = heardSec();
+    // heard region and natural length
+    g.setColour (col.withAlpha (0.10f));
+    g.fillRect (juce::Rectangle<float> (xOf (sliceStart), (float) wave.getY(), xOf (sliceStart + heard) - xOf (sliceStart), (float) wave.getHeight()).getIntersection (wave.toFloat()));
+    const float midY = (float) wave.getCentreY(), half = wave.getHeight() * 0.46f;
+    float viewPeak = 0.05f;   // scale the drawing to the loudest point in view, so quiet recordings still show
+    {
+        const auto a0 = (int64_t) std::max (0.0, (viewStart - start) * v.sr), a1 = std::min ((int64_t) v.context.size(), (int64_t) ((viewStart + viewLen - start) * v.sr));
+        for (int64_t i = a0; i < a1; ++i) viewPeak = std::max (viewPeak, std::abs (v.context[(size_t) i]));
+    }
+    for (int px = 0; px < wave.getWidth(); ++px)
+    {
+        const double t0 = secOf ((float) (wave.getX() + px)), t1 = secOf ((float) (wave.getX() + px + 1));
+        const auto i0 = (int64_t) ((t0 - start) * v.sr), i1 = std::max (i0 + 1, (int64_t) ((t1 - start) * v.sr));
+        if (i1 <= 0 || i0 >= (int64_t) v.context.size()) continue;
+        float mx = 0;
+        for (int64_t i = std::max<int64_t> (0, i0); i < std::min<int64_t> ((int64_t) v.context.size(), i1); ++i) mx = std::max (mx, std::abs (v.context[(size_t) i]));
+        const double tt = t0 - sliceStart;
+        const bool in = tt >= 0 && tt < heard;
+        g.setColour (in ? col.withAlpha (0.9f) : NCol::mute.withAlpha (0.5f));
+        const float hgt = std::min (1.f, mx / viewPeak) * half;
+        g.fillRect ((float) (wave.getX() + px), midY - hgt, 1.f, std::max (1.f, hgt * 2));
+    }
+    // analyser hits
+    g.setColour (NCol::beat);
+    for (double h : v.hitsSec) { const float x = xOf (h); if (x >= wave.getX() && x <= wave.getRight()) g.fillRect (x, (float) wave.getBottom() - 8, 1.f, 8.f); }
+    // start and natural end
+    g.setColour (NCol::acc);
+    g.fillRect (xOf (sliceStart), (float) wave.getY(), 1.5f, (float) wave.getHeight());
+    g.setColour (NCol::ink2.withAlpha (0.6f));
+    const float natX = xOf (sliceStart + v.natSec);
+    for (float y = (float) wave.getY(); y < wave.getBottom(); y += 6) g.fillRect (natX, y, 1.f, 3.f);
+    // envelope (and the role's release at the end)
+    {
+        juce::Path env;
+        const float top = (float) wave.getY() + 6, bot = (float) wave.getBottom() - 4;
+        auto yOf = [&] (double lvl) { return bot - (float) lvl * (bot - top); };
+        const double a = live.attackMs / 1000, h = live.holdMs / 1000, d = live.decayMs / 1000;
+        env.startNewSubPath (xOf (sliceStart), yOf (live.attackMs > 0 ? 0 : 1));
+        env.lineTo (xOf (sliceStart + a), yOf (1));
+        env.lineTo (xOf (sliceStart + a + h), yOf (1));
+        const double sus = d > 0 ? live.sustain : 1.0;
+        env.lineTo (xOf (sliceStart + a + h + d), yOf (sus));
+        env.lineTo (xOf (sliceStart + heard), yOf (sus));
+        env.lineTo (xOf (sliceStart + heard), yOf (0));
+        g.setColour (NCol::ink.withAlpha (0.85f)); g.strokePath (env, juce::PathStrokeType (1.2f));
+        auto handle = [&] (double t, double lvl, bool on) {
+            g.setColour (on ? NCol::acc : NCol::ink);
+            g.fillRect (juce::Rectangle<float> (7, 7).withCentre ({ xOf (sliceStart + t), yOf (lvl) }));
+        };
+        handle (a, 1, drag == Drag::attack); handle (a + h, 1, drag == Drag::hold); handle (a + h + d, sus, drag == Drag::decay);
+        handle (heard, 0, drag == Drag::release);
+        g.setFont (NCol::font (10.f)); g.setColour (NCol::mute);
+        g.drawText ("RELEASE " + fmtMs (heard * 1000), juce::Rectangle<float> (xOf (sliceStart + heard) + 6, bot - 14, 120, 12), juce::Justification::centredLeft);
+    }
+    g.setColour (NCol::mute); g.setFont (NCol::font (10.f));
+    g.drawText (juce::String (viewLen, viewLen < 1 ? 2 : 1) + " s", wave.reduced (6, 4), juce::Justification::topRight);
+
+    // ---- filter response ----
+    g.setColour (NCol::track); g.fillRect (plot);
+    g.setColour (NCol::beat);
+    const float zeroY = (float) plot.getY() + plot.getHeight() * 0.5f;
+    g.fillRect ((float) plot.getX(), zeroY, (float) plot.getWidth(), 1.f);
+    for (double f : { 100.0, 1000.0, 10000.0 })
+    {
+        const float x = plot.getX() + (float) (std::log (f / 20) / std::log (1000.0)) * plot.getWidth();
+        g.fillRect (x, (float) plot.getY(), 1.f, (float) plot.getHeight());
+    }
+    nodal::Biquad b;
+    if (nodal::editFilter (live, v.sr, b))
+    {
+        juce::Path resp;
+        const float makeup = live.filter == 4 ? 1.f : (float) std::pow (10.0, live.filterDb / 20);
+        for (int px = 0; px <= plot.getWidth(); px += 2)
+        {
+            const double f = 20 * std::pow (1000.0, px / (double) plot.getWidth());
+            const double db = juce::jlimit (-30.0, 24.0, 20 * std::log10 (std::max (1e-6, b.magnitudeAt (f, v.sr) * makeup)));
+            const float y = zeroY - (float) db / 30.f * plot.getHeight() * 0.5f;
+            if (px == 0) resp.startNewSubPath ((float) plot.getX(), y); else resp.lineTo ((float) (plot.getX() + px), y);
+        }
+        g.setColour (col); g.strokePath (resp, juce::PathStrokeType (1.5f));
+    }
+    else { g.setColour (NCol::mute); g.drawText ("filter off", plot, juce::Justification::centred); }
+    g.setColour (NCol::mute); g.setFont (NCol::font (9.f));
+    g.drawText ("100", plot.getX() + (int) (plot.getWidth() * std::log (5.0) / std::log (1000.0)) + 2, plot.getBottom() - 12, 30, 12, juce::Justification::left);
+    g.drawText ("1k", plot.getX() + (int) (plot.getWidth() * std::log (50.0) / std::log (1000.0)) + 2, plot.getBottom() - 12, 30, 12, juce::Justification::left);
+    g.drawText ("10k", plot.getX() + (int) (plot.getWidth() * std::log (500.0) / std::log (1000.0)) + 2, plot.getBottom() - 12, 30, 12, juce::Justification::left);
+}
+
+SampleEditorPanel::Drag SampleEditorPanel::hitTest (juce::Point<float> p) const
+{
+    const auto& v = ed.proc.sliceEditor();
+    const double s0 = v.rec ? v.analyserStartSec + live.shift : 0;
+    const float top = (float) wave.getY() + 6, bot = (float) wave.getBottom() - 4;
+    const double a = live.attackMs / 1000, h = live.holdMs / 1000, d = live.decayMs / 1000;
+    const double sus = d > 0 ? live.sustain : 1.0;
+    auto near = [&] (double t, double lvl) { return p.getDistanceFrom ({ xOf (s0 + t), bot - (float) lvl * (bot - top) }) < 9.f; };
+    if (near (a + h + d, sus)) return Drag::decay;
+    if (near (a + h, 1)) return Drag::hold;
+    if (near (a, 1)) return Drag::attack;
+    if (near (heardSec(), 0)) return Drag::release;
+    return wave.contains (p.toInt()) && v.rec ? Drag::scrub : Drag::none;
+}
+void SampleEditorPanel::mouseMove (const juce::MouseEvent& e)
+{
+    const auto h = hitTest (e.position);
+    setMouseCursor (h == Drag::scrub ? juce::MouseCursor::DraggingHandCursor : h == Drag::none ? juce::MouseCursor::NormalCursor : juce::MouseCursor::CrosshairCursor);
+}
+void SampleEditorPanel::mouseDown (const juce::MouseEvent& e)
+{
+    drag = hitTest (e.position);
+    dragShift0 = live.shift; dragA0 = live.attackMs; dragH0 = live.holdMs; dragD0 = live.decayMs; dragS0 = live.sustain;
+    if (drag == Drag::release)
+        if (auto* p = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (ed.proc.sliceEditor().role))) p->beginChangeGesture();
+    repaint();
+}
+void SampleEditorPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (drag == Drag::none) return;
+    const auto& v = ed.proc.sliceEditor();
+    const double dt = e.getDistanceFromDragStartX() / (double) wave.getWidth() * viewLen * (e.mods.isShiftDown() ? 0.2 : 1.0);
+    const float top = (float) wave.getY() + 6, bot = (float) wave.getBottom() - 4;
+    switch (drag)
+    {
+        case Drag::scrub:
+        {   // move the start through the recording; drag right = earlier material comes in (like pulling the tape)
+            double shift = dragShift0 - dt;
+            if (! e.mods.isShiftDown())
+                for (double h : v.hitsSec)
+                    if (std::abs (xOf (h) - xOf (v.analyserStartSec + shift)) < 6.f) { shift = h - v.analyserStartSec; break; }
+            live.shift = juce::jlimit (v.contextStartSec - v.analyserStartSec, v.contextEndSec() - 0.05 - v.analyserStartSec, shift);
+            break;
+        }
+        case Drag::attack: live.attackMs = juce::jlimit (0.0, 500.0, dragA0 + dt * 1000); break;
+        case Drag::hold:   live.holdMs = juce::jlimit (0.0, 2000.0, dragH0 + dt * 1000); break;
+        case Drag::decay:
+            live.decayMs = juce::jlimit (0.0, 4000.0, dragD0 + dt * 1000);
+            live.sustain = juce::jlimit (0.0, 1.0, (double) ((bot - e.position.y) / (bot - top)));
+            if (live.decayMs > 0 && dragD0 == 0 && live.sustain > 0.98) live.sustain = 0.5;   // pulling out a decay starts it somewhere audible
+            break;
+        case Drag::release:
+        {
+            const double s0 = v.rec ? v.analyserStartSec + live.shift : 0;
+            const double heardBuf = juce::jlimit (0.001, nodal::relMaxSeconds ((nodal::Role) v.role), secOf (e.position.x) - s0);
+            const double rate = std::pow (2.0, ed.param ("tune_" + NodalProcessor::roleKey (v.role)) / 12);
+            if (auto* p = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (v.role)))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) (heardBuf / rate * 1000)));
+            break;
+        }
+        case Drag::none: break;
+    }
+    repaint();
+}
+void SampleEditorPanel::mouseUp (const juce::MouseEvent&)
+{
+    if (drag == Drag::release)
+    {
+        if (auto* p = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (ed.proc.sliceEditor().role))) p->endChangeGesture();
+        ed.proc.auditionSlice (ed.proc.sliceEditor().role, ed.proc.sliceEditor().id);
+    }
+    else if (drag != Drag::none) apply (true);
+    drag = Drag::none;
+    repaint();
+}
+void SampleEditorPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! wave.contains (e.getPosition())) return;
+    const auto& v = ed.proc.sliceEditor();
+    const double at = secOf (e.position.x);
+    const double len = juce::jlimit (0.25, 8.0, viewLen * std::pow (0.8, (w.deltaY + w.deltaX) * (w.isReversed ? -1 : 1) * 4));
+    viewStart = at - (at - viewStart) * len / viewLen;
+    viewLen = len;
+    const double lo = v.contextStartSec - 0.5, hi = v.contextEndSec() + 0.5 - viewLen;
+    viewStart = juce::jlimit (lo, std::max (lo, hi), viewStart);
+    repaint();
+}
+void SampleEditorPanel::jumpHit (int dir)
+{
+    const auto& v = ed.proc.sliceEditor();
+    const double cur = v.analyserStartSec + live.shift;
+    double best = cur;
+    if (dir > 0) { for (double h : v.hitsSec) if (h > cur + 0.002) { best = h; break; } }
+    else for (auto it = v.hitsSec.rbegin(); it != v.hitsSec.rend(); ++it) if (*it < cur - 0.002) { best = *it; break; }
+    if (best == cur) return;
+    live.shift = best - v.analyserStartSec;
+    if (xOf (best) < wave.getX() + 20 || xOf (best) > wave.getRight() - 40) viewStart = best - viewLen * 0.2;
+    apply (true);
 }

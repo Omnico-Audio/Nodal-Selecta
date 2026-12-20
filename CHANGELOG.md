@@ -10,6 +10,12 @@ A new plugin, "Nodal Selecta 0.6", which installs beside 0.5.
 - Inside a DAW, the plugin never takes keyboard focus, so every key, Space included, goes to the DAW.
 - TUNE and BEND reach ±60 semitones (5 octaves), with slight notches at every octave: the drag sticks briefly there, and small marks show where they are.
 - SLOPE, next to BEND: how long the bend takes to glide home, from 5 ms to 4 s (70 ms as before).
+- Sample editor: double-click a slice number on the Kit tab to open it. One slice at a time, in the space the other roles use, so the window doesn't grow.
+  - A zoomable view of about 2 s of the recording around the slice (scroll for 0.25 to 8 s), even in a long file. Drag the waveform to move the slice's start, up to 8 s either way; it clicks into the analyser's detected sounds as you pass them (Shift for free and fine). [‹ hit] and [hit ›] jump to the neighbouring sounds.
+  - Envelope handles over the waveform: attack, hold, decay with sustain level, and the role's release at the end (the same control as RELEASE). Matching drag values sit underneath.
+  - Filter: off, HP, BP, LP or peak, with frequency, Q and gain, and a response curve.
+  - Reverse, gain trim (±12 dB on top of Fit to role), Reset, Make main and Play.
+  - Edits belong to each slice, are saved with the project, and edited slices stay put through Refresh sample set. Synth sounds can be edited too, apart from moving the start.
 
 ## 0.5 — Follow, lane gestures (2026-12-19)
 
