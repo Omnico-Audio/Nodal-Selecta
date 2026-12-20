@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6 — Rate, refresh sample set, DAW owns the transport (2026-12-19)
+
+A new plugin, "Nodal Selecta 0.6", which installs beside 0.5.
+
+- In a DAW, Nodal now always follows the DAW: its play/stop and its tempo. [ PLAY ], the tempo control and [Follow] are gone from the plugin, so Space and the DAW's transport can't get out of step with it. The Standalone keeps [ PLAY ] and its own tempo.
+- RATE replaces the tempo control in the plugin: 1/0.25, 1/0.5, 1/1, 1/2 ... 1/8 of the DAW's tempo. Nodal scales the DAW's beat position, so it stays phase-locked: at 1/3, a Nodal bar lines up with every third DAW bar from the start of the song. The status line shows the resulting BPM.
+- [Refresh sample set], next to [+ Load recording], picks a fresh 8 sounds per role from the same recording without analysing it again. The analyser now ranks up to 32 matches per role; set 1 is still the best 8, and later sets draw from the top matches, favouring better ones. Slice numbers are their rank, so 14 is the 14th-best match. The set is saved with your project.
+- Inside a DAW, the plugin never takes keyboard focus, so every key, Space included, goes to the DAW.
+
 ## 0.5 — Follow, lane gestures (2026-12-19)
 
 A new plugin, "Nodal Selecta 0.5", which installs beside 0.4. It includes everything in 0.4.2 below.

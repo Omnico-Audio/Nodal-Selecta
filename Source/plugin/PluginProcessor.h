@@ -26,7 +26,13 @@ public:
     float uiScale = 0.f;   // editor window scale, saved with the session (0 = fit the screen)
     int uiTab = 0;         // editor tab: 0 macros, 1 kit
     bool audioRunning() const { return audioSeenTicks < 20; }
-    bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // following a playing DAW
+    bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // a playing DAW is driving Nodal
+    static juce::StringArray rateNames();                           // "1/0.25" ... "1/8"
+    static double rateMultiplier (int index);                       // 4, 2, 1, 1/2 ... 1/8
+    void loadNewRecording (const juce::File& f) { recBatch = 0; for (auto& o : savedRecOrder) o.clear(); loadRecording (f); }
+    void refreshSampleSet();                                        // pick another 8 per role from the same recording
+    bool canRefreshSamples() const { return session != nullptr; }
+    static constexpr int kCandidates = 32;                          // matches the analyser ranks per role
     juce::String audioInfo() const;                                 // host, sample rate, block size, blocks so far
     bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
     bool producesMidi() const override { return false; }
@@ -78,6 +84,7 @@ private:
     juce::SpinLock snapLock;
     std::deque<nodal::PlayedBar> recent;
     void fillPoolSnapshot();                                       // call with snapLock held
+    int recBatch = 0;      // which sample set: 0 = the best 8, then fresh draws
     std::atomic<bool> hostDriving { false }; std::atomic<int> lastBlockSize { 0 };
     std::atomic<int64_t> blocksProcessed { 0 }; int64_t lastBlocksSeen = -1; int audioSeenTicks = 1000;
     Snapshot audioSnap;                                            // written by the audio thread under snapLock
@@ -103,7 +110,7 @@ private:
 
     void timerCallback() override;
     void applyParams();
-    void buildRecordingPools (chopper::ChopperSession& s, const juce::File& file);
+    juce::String buildRecordingPools (chopper::ChopperSession& s, const juce::File& file);
     void setStatus (const juce::String& s) { const std::lock_guard<std::mutex> l (statusLock); recStatus = s; }
     static void reorder (nodal::Pool& p, const std::vector<int>& ids);
 

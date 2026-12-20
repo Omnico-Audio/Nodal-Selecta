@@ -7,12 +7,14 @@
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    const juce::String mode0 = argc > 2 ? argv[2] : "";
+    if (mode0 == "vst") juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3);   // the plugin's layout
     NodalProcessor p;
     p.setPlayConfigDetails (0, 2, 48000, 512);
     p.prepareToPlay (48000, 512);
     const juce::String mode = argc > 2 ? argv[2] : "";
     auto set = [&] (const char* id, float v) { auto* prm = p.apvts.getParameter (id); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
-    if (mode == "rec")
+    if (mode == "rec" || mode == "refresh")
     {
         test::SceneBuilder sb (48000.0, 180.0, 5);
         sb.addAmbience (-52.f);
@@ -29,6 +31,11 @@ int main (int argc, char** argv)
         p.loadRecording (wav);
         for (int i = 0; i < 1200 && p.apvts.getRawParameterValue ("kitRec")->load() < 0.5f; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     }
+    if (mode == "refresh")
+    {
+        p.refreshSampleSet();
+        for (int i = 0; i < 200; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
     if (mode == "busy") { set ("preset", 9); for (int i = 0; i < 4; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (60); }
     set ("play", 1.f);
     juce::AudioBuffer<float> warm (2, 512); juce::MidiBuffer wm; p.processBlock (warm, wm);
@@ -38,7 +45,7 @@ int main (int argc, char** argv)
     for (int i = 0; i < 1100; ++i) { p.processBlock (buf, midi); if (i % 50 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1); }
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     auto* e = dynamic_cast<NodalEditor*> (ed.get());
-    if (mode == "rec" || mode == "kit") e->showTab (1);
+    if (mode == "rec" || mode == "kit" || mode == "refresh") e->showTab (1);
     for (int i = 0; i < 3; ++i) e->tick();
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
     juce::File out (argv[1]); out.deleteFile();

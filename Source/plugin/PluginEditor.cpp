@@ -152,7 +152,7 @@ void GridView::paint (juce::Graphics& g)
     if (! hb || ! hb->render || ! hb->lanes)
     {
         g.setColour (NCol::mute); g.setFont (NCol::font (12.f));
-        g.drawText ("Press [ PLAY ] or Space, or start your DAW's transport.", getLocalBounds().withTrimmedTop (rulerH), juce::Justification::centred);
+        g.drawText (ed.isStandalone() ? "Press [ PLAY ] or Space." : "Start your DAW's transport to play.", getLocalBounds().withTrimmedTop (rulerH), juce::Justification::centred);
         return;
     }
     const auto& lanes = *hb->lanes;
@@ -370,9 +370,21 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     for (auto* b : { &shuffleB, &remixB, &fillB, &commitB, &loadB }) b->getProperties().set ("hi", true);
     playB.getProperties().set ("hi", true); playB.getProperties().set ("size", 13.f);
     playB.onClick = [this] { setParam ("play", param ("play") > 0.5f ? 0.f : 1.f); };
-    addAndMakeVisible (followB);
-    followB.setTooltip ("On: follow your DAW's tempo and play/stop. Off: run free at this tempo with [ PLAY ], whatever the DAW does.");
-    followB.onClick = [this] { setParam ("follow", param ("follow") > 0.5f ? 0.f : 1.f); };
+    // In a DAW: no Play or tempo of our own. The DAW starts and stops Nodal, and Rate sets its speed as a ratio
+    // of the DAW's tempo. The Standalone keeps [ PLAY ] and its tempo.
+    const auto names = NodalProcessor::rateNames();
+    for (int i = 0; i < names.size(); ++i)
+    {
+        auto& b = rateB[(size_t) i]; b.setButtonText (names[i]); b.getProperties().set ("chip", true); b.getProperties().set ("size", 11.f);
+        b.setTooltip ("Play at the DAW's tempo x " + names[i] + " (phase-locked to the DAW's bars)");
+        b.onClick = [this, i] { setParam ("rate", (float) i); };
+        addAndMakeVisible (b);
+    }
+    playB.setVisible (isStandalone());
+    tempo.setVisible (isStandalone());
+    refreshB.setTooltip ("Pick a fresh set of 8 sounds per role from the same recording. Set 1 is the analyser's best matches.");
+    refreshB.onClick = [this] { proc.refreshSampleSet(); };
+    addAndMakeVisible (refreshB);
     prevB.onClick = [this] { stepPreset (-1); };
     nextB.onClick = [this] { stepPreset (1); };
     lockSeedB.onClick = [this] { seedLocked = ! seedLocked; lockSeedB.setToggleState (seedLocked, juce::dontSendNotification); };
@@ -433,7 +445,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     loadB.onClick = [this] {
         chooser = std::make_unique<juce::FileChooser> ("Choose a long recording", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) {
-            if (c.getResult().existsAsFile()) proc.loadRecording (c.getResult());
+            if (c.getResult().existsAsFile()) proc.loadNewRecording (c.getResult());
         });
     };
     fitB.setTooltip ("Filters each role toward its sound, sets levels to the spectral-slope targets with a -1 dBFS ceiling, and adds role-tuned compression.");
@@ -444,7 +456,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     buildPresetMenu();
     presetBox.onChange = [this] { const int id = presetBox.getSelectedId(); if (id > 0) setParam ("preset", (float) (id - 1)); };
 
-    styleBig (tempo, 22.f); addAndMakeVisible (tempo);
+    styleBig (tempo, 22.f); addAndMakeVisible (tempo); tempo.setVisible (isStandalone());
     tempoA = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, "tempo", tempo);
     styleBig (seed, 13.f); addAndMakeVisible (seed);
     seedA = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, "seed", seed);
@@ -495,7 +507,11 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
         auto& b = sizeB[i]; b.setButtonText (juce::String ((int) std::lround (kSizes[i] * 100)) + "%"); b.getProperties().set ("chip", true); addAndMakeVisible (b);
         b.onClick = [this, i] { if (onSize) onSize (kSizes[i]); };
     }
-    setWantsKeyboardFocus (true);
+    // Inside a DAW, keys belong to the DAW: Space must start and stop the host, never the plugin. So no part of
+    // the editor takes keyboard focus there (a clicked button would otherwise catch Space too). The Standalone
+    // keeps its shortcuts.
+    noKeyboardFocus (*this);
+    setWantsKeyboardFocus (isStandalone());
     showTab (proc.uiTab);
     timerCallback();
     startTimerHz (30);
@@ -574,11 +590,24 @@ void NodalView::holdHistory (int64_t from, int64_t to)
 void NodalView::filesDropped (const juce::StringArray& files, int, int)
 {
     dragOver = false;
-    for (auto& f : files) if (juce::File (f).existsAsFile()) { proc.loadRecording (juce::File (f)); break; }
+    for (auto& f : files) if (juce::File (f).existsAsFile()) { proc.loadNewRecording (juce::File (f)); break; }
     repaint();
 }
+bool NodalView::isStandalone() const { return proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone; }
+
+void NodalView::noKeyboardFocus (juce::Component& c)
+{
+    for (auto* ch : c.getChildren())
+    {
+        ch->setWantsKeyboardFocus (false);
+        ch->setMouseClickGrabsKeyboardFocus (false);
+        noKeyboardFocus (*ch);
+    }
+}
+
 bool NodalView::keyPressed (const juce::KeyPress& k)
 {
+    if (! isStandalone()) return false;   // let the DAW have every key
     if (k == juce::KeyPress::spaceKey) { playB.triggerClick(); return true; }
     if (k == juce::KeyPress::leftKey) { stepPreset (-1); return true; }
     if (k == juce::KeyPress::rightKey) { stepPreset (1); return true; }
@@ -608,6 +637,7 @@ void NodalView::rebuildChips()
             b->addMouseListener (this, false);
             addChildComponent (*b);
             b->setVisible (tab == 1);
+            b->setWantsKeyboardFocus (false); b->setMouseClickGrabsKeyboardFocus (false);
             chips.push_back (std::move (b));
         }
     }
@@ -621,7 +651,7 @@ void NodalView::showTab (int t)
     const bool m = tab == 0;
     for (int i = 0; i < 9; ++i) macros[(size_t) i]->setVisible (m);
     memLen.setVisible (m);
-    for (auto* b : { &synthB, &recB, &fitB, &loadB }) b->setVisible (! m);
+    for (auto* b : { &synthB, &recB, &fitB, &loadB, &refreshB }) b->setVisible (! m);
     spanEnc->setVisible (! m);
     for (auto& e : kitEnc) e->setVisible (! m);
     for (auto& b : snapB) b.setVisible (! m);
@@ -651,8 +681,8 @@ void NodalView::timerCallback()
     freezeB.setToggleState (snap.frozen && param ("freeze") > 0.5f, juce::dontSendNotification);
     for (int i = 0; i < 3; ++i) flen[(size_t) i].setToggleState ((int) param ("freezeLen") == i, juce::dontSendNotification);
     fitB.setToggleState (param ("fit") > 0.5f, juce::dontSendNotification);
-    followB.setToggleState (param ("follow") > 0.5f, juce::dontSendNotification);
-    tempo.setAlpha (proc.hostIsDriving() ? 0.35f : 1.f);
+    for (size_t i = 0; i < rateB.size(); ++i) rateB[i].setToggleState ((int) param ("rate") == (int) i, juce::dontSendNotification);
+    refreshB.setEnabled (proc.canRefreshSamples());
     synthB.setToggleState (! snap.useRec || ! snap.recReady, juce::dontSendNotification);
     recB.setToggleState (snap.useRec && snap.recReady, juce::dontSendNotification);
     recB.setEnabled (snap.recReady);
@@ -670,10 +700,10 @@ void NodalView::timerCallback()
 juce::String NodalView::statusText() const
 {
     if (! proc.audioRunning()) return "Waiting for audio from the host. If this stays, check that your DAW's audio engine is on and the track is active." + DOT + proc.audioInfo();
-    if (! heard || ! snap.playing) return (param ("follow") > 0.5f ? juce::String ("Press [ PLAY ] or start your DAW.") : juce::String ("Press [ PLAY ] or Space."))
-                                          + " Arrow keys change preset, F freezes." + DOT + proc.audioInfo();
+    if (! heard || ! snap.playing) return (isStandalone() ? juce::String ("Press [ PLAY ].") : juce::String ("Start your DAW to play."))
+                                          + (isStandalone() ? " Space plays, arrow keys change preset, F freezes." : "") + DOT + proc.audioInfo();
     juce::String s = "BAR " + juce::String (heard->engineBar + 1);
-    if (proc.hostIsDriving()) s << "    DAW " << juce::String (snap.bpm, 1) << " BPM";
+    if (proc.hostIsDriving()) s << "    " << juce::String (snap.bpm, snap.bpm < 100 ? 1 : 0) << " BPM (DAW x " << NodalProcessor::rateNames()[(int) param ("rate")] << ")";
     const int every = juce::jmax (1, snap.every), toNext = every - (heard->engineBar % every);
     s << "    " << (snap.frozen ? juce::String ("MUTATION paused") : "MUTATION IN " + juce::String (toNext));
     if (heard->render) s << "    SYNC " << juce::String (heard->render->sync, 2) << (heard->render->sync <= 0.25 ? " minimal" : heard->render->sync <= 0.45 ? " groove" : " high")
@@ -693,7 +723,8 @@ void NodalView::paint (juce::Graphics& g)
     g.drawText ("NODAL_SELECTA", X, 22, 160, 32, juce::Justification::centredLeft);
     g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
     g.drawText (juce::String (JucePlugin_VersionString).upToLastOccurrenceOf (".", false, false), X + 132, 22, 40, 32, juce::Justification::centredLeft);
-    g.drawText ("BPM", tempo.getRight() + 2, 22, 30, 32, juce::Justification::centredLeft);
+    if (isStandalone()) g.drawText ("BPM", tempo.getRight() + 2, 22, 30, 32, juce::Justification::centredLeft);
+    else g.drawText ("RATE", rateB[0].getX() - 40, 22, 36, 32, juce::Justification::centredRight);
     g.drawText ("SEED", seed.getX() - 40, 22, 38, 32, juce::Justification::centredRight);
     // preset family line
     if (shownPresetValid())
@@ -746,9 +777,17 @@ void NodalView::resized()
 {
     const int X = 34, W = getWidth() - 2 * X;
     int x = X + 180;
-    playB.setBounds (x, 22, 82, 32); x += 86;
-    followB.setBounds (x, 22, 76, 32); x += 92;
-    tempo.setBounds (x, 22, 58, 32); x += 96;
+    if (isStandalone())
+    {
+        playB.setBounds (x, 22, 82, 32); x += 92;
+        tempo.setBounds (x, 22, 58, 32); x += 96;
+    }
+    else
+    {
+        x += 30;   // room for the RATE label
+        for (auto& b : rateB) { const int w = 12 + 7 * b.getButtonText().length(); b.setBounds (x, 22, w, 32); x += w + 1; }
+        x += 22;
+    }
     macros[9]->setBounds (x, 22, 140, 32);
     auto top = juce::Rectangle<int> (X, 22, W, 32);
     flen[2].setBounds (top.removeFromRight (34)); flen[1].setBounds (top.removeFromRight (28)); flen[0].setBounds (top.removeFromRight (28));
@@ -780,7 +819,7 @@ void NodalView::resized()
     memLen.setBounds (macros[3]->getRight() - 84, macros[3]->getBottom() + 1, 84, 18);
     kitArea = { X, panelY, W, 28 };
     auto kh = kitArea;
-    synthB.setBounds (kh.removeFromLeft (100)); recB.setBounds (kh.removeFromLeft (140)); loadB.setBounds (kh.removeFromLeft (150));
+    synthB.setBounds (kh.removeFromLeft (100)); recB.setBounds (kh.removeFromLeft (140)); loadB.setBounds (kh.removeFromLeft (150)); refreshB.setBounds (kh.removeFromLeft (160));
     spanEnc->setBounds (kh.removeFromRight (160).withHeight (28)); kh.removeFromRight (16); fitB.setBounds (kh.removeFromRight (110));
     dropArea = { X, kitArea.getBottom() + 6, W, 30 };
     poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * kitRowH };

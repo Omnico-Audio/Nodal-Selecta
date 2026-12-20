@@ -117,6 +117,8 @@ public:
     void holdHistory (int64_t from, int64_t to);
     void showHint (const juce::String& s) { hint = s; repaint(); }
     void showTab (int t);                        // 0 = macros, 1 = kit
+    bool isStandalone() const;
+    static void noKeyboardFocus (juce::Component&);
     std::function<void (float)> onSize;          // set by the editor window: resize to this scale
     int contentHeight() const { return tab == 0 ? macrosH : kitH; }
     static constexpr int macrosH = 664, kitH = 870;
@@ -127,12 +129,13 @@ private:
     NodalLookAndFeel lnf;
     GridView grid { *this };
     HistoryView history { *this };
-    juce::TextButton followB { "Follow" }, playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
+    juce::TextButton refreshB { "Refresh sample set" }, playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
         freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
         releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
     std::array<juce::TextButton, 3> flen;
     juce::TextButton tabMacrosB { "MACROS" }, tabKitB { "KIT" };
     std::array<juce::TextButton, 5> sizeB;
+    std::array<juce::TextButton, 10> rateB;
     int tab = 0;
     juce::ComboBox presetBox;
     juce::Slider tempo, seed, swing;

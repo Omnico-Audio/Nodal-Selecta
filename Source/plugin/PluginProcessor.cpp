@@ -37,10 +37,10 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "memLen", 1 }, "Memory loop", StringArray { "1 bar", "2 bars", "3 bars", "4 bars", "5 bars", "7 bars", "8 bars" }, 3));
     L.add (std::make_unique<AudioParameterInt> (ParameterID { "preset", 1 }, "Preset", 0, 51, 0));
     L.add (std::make_unique<AudioParameterInt> (ParameterID { "seed", 1 }, "Seed", 0, 999999, 1234));
-    f ("tempo", "Tempo (when not following the host)", 60, 180, 124, 1);
+    f ("tempo", "Tempo (Standalone)", 60, 180, 124, 1);
     f ("swing", "Swing", 50, 66, 54, 1);
     b ("play", "Play (internal clock)", false);
-    b ("follow", "Follow DAW tempo and transport", true);
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "rate", 1 }, "Rate (x DAW tempo)", NodalProcessor::rateNames(), 2));
     b ("freeze", "Freeze", false);
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "freezeLen", 1 }, "Freeze length", StringArray { "1x", "4x", "16x" }, 1));
     b ("fit", "Fit to role", true);
@@ -161,17 +161,21 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     applyParams();
 
     Player::Transport t;
+    // In a DAW, Nodal always follows the DAW's transport, at the DAW's tempo times the Rate ratio. Scaling the
+    // DAW's beat position (rather than counting our own) keeps it phase-locked: at 1/3 a Nodal bar lines up
+    // with every third DAW bar from the start of the song. Only the Standalone has its own clock.
     bool hostPlaying = false;
-    const bool follow = val (apvts, "follow") > 0.5f;
-    if (auto* ph = getPlayHead(); ph != nullptr && follow)
+    const double mult = rateMultiplier ((int) val (apvts, "rate"));
+    if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
             hostPlaying = pos->getIsPlaying();
-            if (hostPlaying) { t.playing = true; t.ppq = pos->getPpqPosition().orFallback (0.0); t.bpm = pos->getBpm().orFallback (124.0); }
+            if (hostPlaying) { t.playing = true; t.ppq = pos->getPpqPosition().orFallback (0.0) * mult; t.bpm = pos->getBpm().orFallback (124.0) * mult; }
         }
     if (! hostPlaying)
-    {   // internal clock (standalone, or auditioning with the host stopped)
-        const bool play = val (apvts, "play") > 0.5f;
+    {
+        const bool ownClock = wrapperType == wrapperType_Standalone || wrapperType == wrapperType_Undefined;   // Undefined: tests and tools
+        const bool play = ownClock && val (apvts, "play") > 0.5f;
         t.bpm = val (apvts, "tempo");
         if (play && ! internalWasPlaying) internalPpq = 0;
         t.playing = play; t.ppq = internalPpq;
@@ -224,6 +228,7 @@ NodalProcessor::Snapshot NodalProcessor::snapshot()
 
 void NodalProcessor::timerCallback()
 {
+
     // Is the host calling processBlock? Some hosts open the editor before audio starts, or not at all while
     // the audio engine is off. Then the editor still needs the kit to show, so fill it from here.
     const auto blocks = blocksProcessed.load (std::memory_order_relaxed);
@@ -295,7 +300,7 @@ void NodalProcessor::loadRecording (const juce::File& file)
         {
             auto s = std::make_unique<chopper::ChopperSession>();
             s->setRoleTemplate (std::vector<chopper::SoundType> (std::begin (kTemplate), std::end (kTemplate)));
-            chopper::AnalysisSettings st; st.numSlots = numRoles; st.alternativesPerSlot = 8;
+            chopper::AnalysisSettings st; st.numSlots = numRoles; st.alternativesPerSlot = kCandidates;
             Progress prog (o.recProgress, [this] { return threadShouldExit(); });
             juce::String err;
             const double t0 = juce::Time::getMillisecondCounterHiRes();
@@ -318,10 +323,31 @@ void NodalProcessor::loadRecording (const juce::File& file)
     analysisThread->startThread();
 }
 
-void NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce::File& file)
+void NodalProcessor::refreshSampleSet()
+{
+    if (! session || ! recFile.existsAsFile() || (analysisThread && analysisThread->isThreadRunning())) return;
+    ++recBatch;
+    for (auto& o : savedRecOrder) o.clear();
+    setStatus ("Picking a fresh sample set from " + recFile.getFileName() + "...");
+    struct T : juce::Thread
+    {
+        NodalProcessor& o; std::shared_ptr<chopper::ChopperSession> s; juce::File f;
+        T (NodalProcessor& p, std::shared_ptr<chopper::ChopperSession> ss, juce::File file) : juce::Thread ("Nodal refresh"), o (p), s (std::move (ss)), f (std::move (file)) {}
+        void run() override
+        {
+            const auto info = o.buildRecordingPools (*s, f);
+            o.setStatus (f.getFileName() + juce::String::fromUTF8 (" \xc2\xb7 sample set ") + juce::String (o.recBatch + 1) + juce::String::fromUTF8 (" \xc2\xb7 ") + info);
+        }
+    };
+    analysisThread = std::make_unique<T> (*this, session, recFile);
+    analysisThread->startThread();
+}
+
+juce::String NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce::File& file)
 {
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
-    if (! reader) return;
+    if (! reader) return "couldn't open the recording";
+    juce::StringArray few;
     const auto& res = s.getResult();
     const double sr = reader->sampleRate;
     std::array<Pool, numRoles> pools;
@@ -330,10 +356,24 @@ void NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce
     for (int r = 0; r < numRoles && r < (int) res.kit.size(); ++r)
     {
         const auto& slot = res.kit[(size_t) r];
-        int rank = 0;
-        for (int idx : slot.candidates)
+        // Set 1 is the analyser's 8 best matches. Each refresh draws 8 at random from its top matches, favouring
+        // better ones, and keeps them in ranked order. Ids are the ranks, so "14" is the 14th-best match.
+        std::vector<int> picks;
+        const int nc = (int) slot.candidates.size();
+        if (recBatch == 0 || nc <= 8) for (int k = 0; k < std::min (nc, 8); ++k) picks.push_back (k);
+        else
         {
-            if (rank >= 8) break;
+            juce::Random rng ((juce::int64) recBatch * 7919 + r * 104729 + 17);
+            std::vector<std::pair<double, int>> keyed;
+            for (int k = 0; k < nc; ++k) keyed.push_back ({ std::pow (rng.nextDouble(), 1.0 / (1.0 + (nc - k) * 2.0 / nc)), k });   // weighted draw
+            std::sort (keyed.begin(), keyed.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+            for (int k = 0; k < 8; ++k) picks.push_back (keyed[(size_t) k].second);
+            std::sort (picks.begin(), picks.end());
+        }
+        if (nc <= 8 && recBatch > 0) few.add (juce::String (roleName ((Role) r)) + " " + juce::String (nc));
+        for (int pick : picks)
+        {
+            const int idx = slot.candidates[(size_t) pick];
             auto csl = res.slices[(size_t) idx];
             chopper::Engine::trimTail (csl, sr);
             const int64_t start = csl.startSample;
@@ -342,7 +382,7 @@ void NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce
             buf.setSize ((int) reader->numChannels, len, false, false, true);
             reader->read (&buf, 0, len, start, true, true);
             auto sl = std::make_shared<Slice>();
-            sl->id = ++rank; sl->sampleRate = sr; sl->data.assign ((size_t) len, 0.f);
+            sl->id = pick + 1; sl->sampleRate = sr; sl->data.assign ((size_t) len, 0.f);
             for (int c = 0; c < buf.getNumChannels(); ++c) { auto* d = buf.getReadPointer (c); for (int i = 0; i < len; ++i) sl->data[(size_t) i] += d[i] / (float) buf.getNumChannels(); }
             sl->nat = std::min ((double) csl.lengthSamples(), (double) len) / sr;
             normalizePeak (sl->data, kRoleDb[r], (size_t) (sl->nat * sr));
@@ -355,6 +395,8 @@ void NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, const juce
         reorder (pools[(size_t) r], savedRecOrder[(size_t) r]);
     }
     post ([pools] (Player& pl) mutable { pl.rec = std::move (pools); pl.spanChanged(); });
+    return few.isEmpty() ? juce::String ("every role has fresh picks")
+                         : "these roles have 8 or fewer matches, so they keep the same sounds: " + few.joinIntoString (", ");
 }
 
 void NodalProcessor::reorder (Pool& p, const std::vector<int>& ids)
@@ -376,6 +418,7 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
     extra.setProperty ("uiScale", uiScale, nullptr);
     extra.setProperty ("uiTab", uiTab, nullptr);
     extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
+    extra.setProperty ("recBatch", recBatch, nullptr);
     const auto snap = snapshot();
     for (int r = 0; r < numRoles; ++r)
     {
@@ -394,7 +437,7 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     if (! xml) return;
     auto state = juce::ValueTree::fromXml (*xml);
     auto extra = state.getChildWithName ("nodal");
-    if (extra.isValid()) { uiScale = (float) extra.getProperty ("uiScale", uiScale); uiTab = (int) extra.getProperty ("uiTab", uiTab); }
+    if (extra.isValid()) { uiScale = (float) extra.getProperty ("uiScale", uiScale); uiTab = (int) extra.getProperty ("uiTab", uiTab); recBatch = (int) extra.getProperty ("recBatch", 0); }
     if (extra.isValid()) state.removeChild (extra, nullptr);
     apvts.replaceState (state);
     if (! extra.isValid()) return;
@@ -411,6 +454,13 @@ void NodalProcessor::setStateInformation (const void* data, int size)
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }
+
+juce::StringArray NodalProcessor::rateNames() { return { "1/0.25", "1/0.5", "1/1", "1/2", "1/3", "1/4", "1/5", "1/6", "1/7", "1/8" }; }
+double NodalProcessor::rateMultiplier (int index)
+{
+    static const double den[] = { 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8 };
+    return 1.0 / den[juce::jlimit (0, 9, index)];
+}
 
 juce::String NodalProcessor::audioInfo() const
 {
