@@ -74,6 +74,28 @@ int main()
         check (e.sliceEditor().edit.isDefault(), "Reset returns the slice to as it was made");
     }
 
+    {   // Separate outputs: each role on its own bus, alongside the full mix
+        NodalProcessor e;
+        check (e.getBusCount (false) == 1 + nodal::numRoles, "a main output plus one output per role");
+        e.enableAllBuses();
+        e.prepareToPlay (48000, 512);
+        juce::AudioBuffer<float> b (e.getTotalNumOutputChannels(), 512); juce::MidiBuffer m;
+        auto* prm = e.apvts.getParameter ("play"); prm->setValueNotifyingHost (1.f);
+        std::array<float, nodal::numRoles> peak {}; float mainPeak = 0; bool finite = true;
+        for (int i = 0; i < 800; ++i)
+        {
+            e.processBlock (b, m);
+            mainPeak = std::max (mainPeak, e.getBusBuffer (b, false, 0).getMagnitude (0, 512));
+            for (int r = 0; r < nodal::numRoles; ++r)
+            {
+                auto out = e.getBusBuffer (b, false, r + 1);
+                for (int c = 0; c < out.getNumChannels(); ++c) for (int k = 0; k < 512; ++k) finite &= std::isfinite (out.getSample (c, k));
+                peak[(size_t) r] = std::max (peak[(size_t) r], out.getMagnitude (0, 512));
+            }
+        }
+        check (finite && mainPeak > 0.01f && peak[0] > 0.01f, "the main mix plays and the Kick output carries the kick");
+    }
+
     {   // MIDI out: hits come out as balanced note-ons and note-offs on channel 10
         NodalProcessor e;
         e.setPlayConfigDetails (0, 2, 48000, 512);

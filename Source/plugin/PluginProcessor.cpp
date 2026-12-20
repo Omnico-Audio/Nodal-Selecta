@@ -63,7 +63,7 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
 }
 
 NodalProcessor::NodalProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (makeBuses()),
       apvts (*this, nullptr, "params", createLayout())
 {
     formats.registerBasicFormats();
@@ -86,16 +86,34 @@ NodalProcessor::~NodalProcessor()
     if (analysisThread) analysisThread->stopThread (4000);
 }
 
+// Main output: the full mix. Plus one output per role (Kick, Snare, ...) for separate tracks in the DAW. The
+// Standalone has the main output only.
+juce::AudioProcessor::BusesProperties NodalProcessor::makeBuses()
+{
+    BusesProperties b;
+    b = b.withOutput ("Main", juce::AudioChannelSet::stereo(), true);
+    if (juce::PluginHostType::getPluginLoadedAs() != wrapperType_Standalone)
+        for (int r = 0; r < numRoles; ++r) b = b.withOutput (roleName ((Role) r), juce::AudioChannelSet::stereo(), true);
+    return b;
+}
+
 bool NodalProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto& o = l.getMainOutputChannelSet();
-    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+    if (! (o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono())) return false;
+    for (int i = 1; i < l.outputBuses.size(); ++i)
+    {
+        const auto& a = l.outputBuses.getReference (i);
+        if (! (a.isDisabled() || a == juce::AudioChannelSet::stereo() || a == juce::AudioChannelSet::mono())) return false;
+    }
+    return true;
 }
 
 void NodalProcessor::prepareToPlay (double sr, int block)
 {
     sampleRate = sr;
     player.prepare (sr, std::max (block, 512));
+    for (auto& v : roleScratch) v.assign ((size_t) std::max (block, 512), 0.f);
     synthStretch.fill (0);   // the timer rebuilds the synth kit on the message thread, with any edits
     prepared = true;
 }
@@ -197,10 +215,26 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     hostDriving.store (hostPlaying, std::memory_order_relaxed);
     lastBlockSize.store (n, std::memory_order_relaxed);
 
-    auto* L = buffer.getWritePointer (0);
-    auto* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
+    auto mainBus = getBusBuffer (buffer, false, 0);
+    auto* L = mainBus.getWritePointer (0);
+    auto* R = mainBus.getNumChannels() > 1 ? mainBus.getWritePointer (1) : nullptr;
+    // separate role outputs that the host has switched on
+    for (int r = 0; r < numRoles; ++r)
+    {
+        const int bus = r + 1;
+        const bool on = bus < getBusCount (false) && getBus (false, bus)->isEnabled() && getBus (false, bus)->getNumberOfChannels() > 0;
+        if (on && (int) roleScratch[(size_t) r].size() < n) roleScratch[(size_t) r].assign ((size_t) n, 0.f);   // only if the host sends a bigger block than promised
+        player.separateOut[(size_t) r] = on ? roleScratch[(size_t) r].data() : nullptr;
+        if (on) std::fill (roleScratch[(size_t) r].begin(), roleScratch[(size_t) r].begin() + n, 0.f);
+    }
     if (R) player.process (t, L, R, n);
     else { scratch.resize ((size_t) n); player.process (t, L, scratch.data(), n); }
+    for (int r = 0; r < numRoles; ++r)
+        if (player.separateOut[(size_t) r] != nullptr)
+        {
+            auto out = getBusBuffer (buffer, false, r + 1);
+            for (int c = 0; c < out.getNumChannels(); ++c) juce::FloatVectorOperations::copy (out.getWritePointer (c), player.separateOut[(size_t) r], n);
+        }
 
     // MIDI out: each hit as a note on channel 10 (General MIDI drums), lasting as long as the sound, up to 250 ms
     midi.clear();

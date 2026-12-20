@@ -134,6 +134,8 @@ private:
     std::atomic<bool> freezeRefused { false };                     // Freeze pressed with nothing played yet
     std::array<double, nodal::numRoles> synthStretch { 1, 1, 1, 1, 1, 1, 1 };
     std::vector<float> scratch;
+    std::array<std::vector<float>, nodal::numRoles> roleScratch;   // per-role outputs, sized in prepareToPlay
+    static BusesProperties makeBuses();
     std::atomic<int> presetLoadedFlag { -1 };                      // audio thread -> timer: reset the start macros
 
     // recording analysis

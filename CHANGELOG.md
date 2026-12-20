@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8 — separate outputs (2026-12-20)
+
+A new plugin, "Nodal Selecta 0.8", which installs beside 0.7.
+
+- Separate outputs: besides the main mix, the plugin has one output per role (Kick, Snare, Hat, Rim, Tom/Bell, Shaker, Texture), so each can go to its own track in the DAW for its own effects, levels and recording. Each output carries the role after its Fit to role filters and compressor, before the master compressor. The main output keeps the full mix, so mute it (or turn it down) when using the separate outputs. The Standalone has the main output only.
+
 ## 0.7 — recent recordings, step menu, hit lights, hover help (2026-12-20)
 
 A new plugin, "Nodal Selecta 0.7", which installs beside 0.6.

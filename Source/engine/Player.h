@@ -91,6 +91,9 @@ public:
     // --- audio ---
     struct Transport { bool playing = false; double ppq = 0, bpm = 124; };
     void process (const Transport& t, float* left, float* right, int numSamples);
+    /** Optional per-role outputs (mono, after the role's Fit chain, before the master compressor). A role with a
+        buffer here is written to it every block; nullptr = not used. The main mix always has every role. */
+    std::array<float*, numRoles> separateOut {};
     void allNotesOff();
     void audition (Role r, int rank);     // play one slice now, through its role strip
 

@@ -276,6 +276,7 @@ void Player::renderVoices (float* L, float* R, int n)
         {
             float x = busBuf[(size_t) r][(size_t) i];
             if (fitOn) { x = buses[(size_t) r].filters.process (x); x = buses[(size_t) r].comp.process (x); }
+            if (auto* so = separateOut[(size_t) r]) so[i] = x * 0.9f;
             if (r == (int) Role::Texture) tex += x; else kit += x;
         }
         const float m = master.process ((float) ((kit * duckGain + tex) * 0.9));
