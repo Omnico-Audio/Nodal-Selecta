@@ -4,7 +4,7 @@
 
 namespace nodal
 {
-static constexpr double DECLICK = 0.0015, BEND_SEC = 0.07;
+static constexpr double DECLICK = 0.0015;
 
 float Player::Comp::process (float x)
 {
@@ -168,7 +168,7 @@ void Player::queueBar (int64_t tb, double bpm)
         double tt = 0;
         for (int k = 0; k < hits; ++k)
         {
-            Item it; it.ppq = base + tt * ppqPerSec; it.lane = e.lane; it.role = L.role; it.slice = sl; it.rate = rate; it.bend = S.bend;
+            Item it; it.ppq = base + tt * ppqPerSec; it.lane = e.lane; it.role = L.role; it.slice = sl; it.rate = rate; it.bend = S.bend; it.bendSec = std::max (0.001, S.slopeMs / 1000);
             it.gain = gain * (e.hasRat ? 1 + (e.rat.velEnd - 1) * (k / (double) std::max (1, hits - 1)) : 1.0);
             it.startPos = off * sl->sampleRate; it.playLen = dur; it.texture = L.role == Role::Texture;
             queue.push_back (it);
@@ -212,7 +212,7 @@ void Player::startVoice (const Item& it, int offset)
     if (! v) { v = &voices[0]; for (auto& x : voices) if (x.age < v->age) v = &x; }
     *v = Voice();
     v->active = true; v->lane = it.lane; v->role = it.role; v->slice = it.slice; v->pos = it.startPos; v->rate = it.rate;
-    v->bendStart = it.bend; v->gain = it.gain; v->playLen = it.playLen / it.rate; v->delay = offset; v->age = ++ageCounter;
+    v->bendStart = it.bend; v->bendSec = it.bendSec; v->gain = it.gain; v->playLen = it.playLen / it.rate; v->delay = offset; v->age = ++ageCounter;
     if (it.texture) { duckTarget = 0.794; duckUntil = sampleClock + offset + (int64_t) (std::min (v->playLen, 2.0) * sr); }
 }
 
@@ -237,7 +237,7 @@ void Player::renderVoices (float* L, float* R, int n)
             }
             const double tsec = v.elapsed;
             if (tsec >= v.playLen || v.pos >= (double) d.size() - 1) { v.active = false; break; }
-            const double bend = v.bendStart != 0 && tsec < BEND_SEC ? std::pow (2.0, v.bendStart / 12 * (1 - tsec / BEND_SEC)) : 1.0;
+            const double bend = v.bendStart != 0 && tsec < v.bendSec ? std::pow (2.0, v.bendStart / 12 * (1 - tsec / v.bendSec)) : 1.0;
             const size_t i0 = (size_t) v.pos; const double fr = v.pos - (double) i0;
             float s = (float) (d[i0] + (d[std::min (i0 + 1, d.size() - 1)] - d[i0]) * fr);
             double g = v.gain;
@@ -269,7 +269,7 @@ void Player::audition (Role r, int rank)
 {
     auto& P = pool (r); if (P.empty()) return;
     auto sl = P[(size_t) std::clamp (rank, 0, (int) P.size() - 1)];
-    Item it; it.lane = -1 - (int) r; it.role = r; it.slice = sl; it.rate = baseRate (*sl, r); it.bend = sound[(size_t) r].bend;
+    Item it; it.lane = -1 - (int) r; it.role = r; it.slice = sl; it.rate = baseRate (*sl, r); it.bend = sound[(size_t) r].bend; it.bendSec = std::max (0.001, sound[(size_t) r].slopeMs / 1000);
     it.gain = 0.9 * (fitOn ? sl->fitGain : 1.0); it.playLen = std::min (sl->seconds(), heardSeconds (*sl, r) * it.rate); it.texture = r == Role::Texture;
     startVoice (it, 0);
 }

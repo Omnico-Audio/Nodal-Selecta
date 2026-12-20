@@ -18,7 +18,7 @@ namespace nodal
 {
 struct RoleSound
 {
-    double tune = 0, bend = 0, drift = 0;
+    double tune = 0, bend = 0, drift = 0, slopeMs = 70;   // slope: how long the bend takes to glide home
     double relMs = 0;       // 0 = the main slice's natural length
     bool snap = false;
 };
@@ -85,12 +85,12 @@ private:
     struct Item
     {
         double ppq = 0; int lane = 0; Role role = Role::Kick;
-        SlicePtr slice; double rate = 1, bend = 0, gain = 1, startPos = 0, playLen = 0; bool texture = false;
+        SlicePtr slice; double rate = 1, bend = 0, bendSec = 0.07, gain = 1, startPos = 0, playLen = 0; bool texture = false;
     };
     struct Voice
     {
         bool active = false; int lane = 0; Role role = Role::Kick;
-        SlicePtr slice; double pos = 0, rate = 1, bendStart = 1, t = 0, gain = 1, playLen = 0, endFade = 0, elapsed = 0;
+        SlicePtr slice; double pos = 0, rate = 1, bendStart = 1, bendSec = 0.07, t = 0, gain = 1, playLen = 0, endFade = 0, elapsed = 0;
         int delay = 0; double chokeGain = 1; bool choking = false; bool started = false; int64_t age = 0;
     };
     struct Comp

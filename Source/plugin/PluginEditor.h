@@ -39,6 +39,8 @@ class Encoder : public juce::Component
 {
 public:
     Encoder (juce::RangedAudioParameter& p, juce::String label, bool bipolar, std::function<juce::String (float)> fmt, float resetValue);
+    std::vector<float> detents;     // values (e.g. octaves) that the drag sticks to, drawn as small notches
+    float detentWidth = 0.6f;
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;

@@ -49,8 +49,10 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
     for (int r = 0; r < numRoles; ++r)
     {
         const String k = kRoleKeys[r], n = roleName ((Role) r);
-        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "tune_" + k, 1 }, n + " tune", NormalisableRange<float> (-24, 24, 0.1f), 0.f));
-        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "bend_" + k, 1 }, n + " bend", NormalisableRange<float> (-24, 24, 1), 0.f));
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "tune_" + k, 1 }, n + " tune", NormalisableRange<float> (-60, 60, 0.1f), 0.f));
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "bend_" + k, 1 }, n + " bend", NormalisableRange<float> (-60, 60, 1), 0.f));
+        {   NormalisableRange<float> sl (5, 4000, 1); sl.setSkewForCentre (200);
+            L.add (std::make_unique<AudioParameterFloat> (ParameterID { "slope_" + k, 1 }, n + " bend slope", sl, 70.f)); }
         L.add (std::make_unique<AudioParameterFloat> (ParameterID { "drift_" + k, 1 }, n + " drift", NormalisableRange<float> (0, 12, 0.1f), 0.f));
         NormalisableRange<float> rel (0, (float) relMaxSeconds ((Role) r) * 1000, 0.1f); rel.setSkewForCentre (250);
         L.add (std::make_unique<AudioParameterFloat> (ParameterID { "rel_" + k, 1 }, n + " release (0 = natural)", rel, 0.f));
@@ -140,7 +142,7 @@ void NodalProcessor::applyParams()
     {
         const juce::String k = kRoleKeys[r];
         auto& S = player.sound[(size_t) r];
-        S.tune = val (s, "tune_" + k); S.bend = val (s, "bend_" + k); S.drift = val (s, "drift_" + k);
+        S.tune = val (s, "tune_" + k); S.bend = val (s, "bend_" + k); S.drift = val (s, "drift_" + k); S.slopeMs = val (s, "slope_" + k);
         S.relMs = val (s, "rel_" + k); S.snap = val (s, "snap_" + k) > 0.5f;
     }
 }

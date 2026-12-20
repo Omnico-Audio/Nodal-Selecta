@@ -111,6 +111,12 @@ void Encoder::paint (juce::Graphics& g)
     const float th = compact ? 4.f : 6.f, y = (float) getHeight() - (compact ? 6.f : 8.f);
     const auto tr = juce::Rectangle<float> (0, y - th / 2, (float) getWidth(), th);
     g.setColour (NCol::track); g.fillRoundedRectangle (tr, th / 2);
+    for (float dt : detents)
+    {   // notch marks above the track
+        const float dx = param.convertTo0to1 (dt) * (float) getWidth();
+        g.setColour (std::abs (dt) < 1e-3f ? NCol::mute : NCol::beat);
+        g.fillRect (juce::Rectangle<float> (1.f, 3.f).withCentre ({ dx, tr.getY() - 3.f }));
+    }
     const float pos = param.convertTo0to1 (shown) * (float) getWidth();
     const float a = bipolar ? juce::jmin (pos, getWidth() * 0.5f) : 0.f, e = bipolar ? juce::jmax (pos, getWidth() * 0.5f) : pos;
     g.setColour (NCol::acc); g.fillRoundedRectangle (juce::Rectangle<float> (a, tr.getY(), juce::jmax (0.f, e - a), th), th / 2);
@@ -128,7 +134,9 @@ void Encoder::mouseDrag (const juce::MouseEvent& e)
     if (! dragging) return;
     const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
     const float n = juce::jlimit (0.f, 1.f, startNorm + d / 220.f * (e.mods.isShiftDown() ? 0.2f : 1.f));
-    attach.setValueAsPartOfGesture (param.convertFrom0to1 (n));
+    float v = param.convertFrom0to1 (n);
+    for (float dt : detents) if (std::abs (v - dt) < detentWidth) { v = dt; break; }   // slight notch: sticks for a moment
+    attach.setValueAsPartOfGesture (v);
 }
 void Encoder::mouseUp (const juce::MouseEvent&) { if (dragging) { dragging = false; attach.endGesture(); repaint(); } }
 void Encoder::mouseDoubleClick (const juce::MouseEvent&) { attach.setValueAsCompleteGesture (reset); }
@@ -488,8 +496,11 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
         const juce::String k = NodalProcessor::roleKey (r);
         auto add = [&] (const juce::String& id, const char* lab, bool bi, std::function<juce::String (float)> f, float rs) {
             auto e = std::make_unique<Encoder> (*s.getParameter (id), lab, bi, f, rs); e->small = 1; addAndMakeVisible (*e); kitEnc.push_back (std::move (e)); return kitEnc.back().get(); };
-        add ("tune_" + k, "TUNE", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " st"; }, 0);
-        add ("bend_" + k, "BEND", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String ((int) v) + " st"; }, 0);
+        auto* tuneE = add ("tune_" + k, "TUNE", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " st"; }, 0);
+        auto* bendE = add ("bend_" + k, "BEND", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String ((int) v) + " st"; }, 0);
+        for (float o = -60; o <= 60; o += 12) { tuneE->detents.push_back (o); bendE->detents.push_back (o); }
+        bendE->detentWidth = 1.f;
+        add ("slope_" + k, "SLOPE", false, [] (float v) { return fmtMs (v); }, 70.f);
         add ("drift_" + k, "DRIFT", false, [] (float v) { return U8 ("\xc2\xb1") + juce::String (v, 1); }, 0);
         auto* rel = add ("rel_" + k, "RELEASE", false, [this, r] (float v) { return fmtMs (v > 0 ? v : heardSeconds (r) * 1000); }, 0);
         rel->displayValue = [this, r] { const float v = param ("rel_" + NodalProcessor::roleKey (r)); return v > 0 ? v : (float) (heardSeconds (r) * 1000); };
@@ -823,7 +834,7 @@ void NodalView::resized()
     spanEnc->setBounds (kh.removeFromRight (160).withHeight (28)); kh.removeFromRight (16); fitB.setBounds (kh.removeFromRight (110));
     dropArea = { X, kitArea.getBottom() + 6, W, 30 };
     poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * kitRowH };
-    const int chipsX = X + 100, encX = X + 100 + (W - 100) * 2 / 5, encW = (getWidth() - X - encX - 70 - 3 * 14) / 4;
+    const int chipsX = X + 100, encX = chipsX + 8 * 34 + 14, encW = (getWidth() - X - encX - 70 - 4 * 12) / 5;
     std::array<int, numRoles> perRole {};
     for (auto& c : chips)
     {
@@ -835,7 +846,7 @@ void NodalView::resized()
     for (int r = 0; r < numRoles; ++r)
     {
         const int y = poolsArea.getY() + r * kitRowH + 2;
-        for (int k = 0; k < 4; ++k) kitEnc[(size_t) (r * 4 + k)]->setBounds (encX + k * (encW + 14), y, encW, 28);
+        for (int k = 0; k < 5; ++k) kitEnc[(size_t) (r * 5 + k)]->setBounds (encX + k * (encW + 12), y, encW, 28);
         snapB[(size_t) r].setBounds (getWidth() - X - 62, y, 62, 28);
     }
 }
