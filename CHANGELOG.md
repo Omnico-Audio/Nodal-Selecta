@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7 — recent recordings, step menu, hit lights, hover help (2026-12-20)
+
+A new plugin, "Nodal Selecta 0.7", which installs beside 0.6.
+
+- Recordings survive a crash. Every analysis is cached, and [Recent] (next to [+ Load recording]) lists the recordings you've used with their sample set and slice edits, kept outside the project. Choosing one, or dropping the same file again, brings the kit back as it was, without analysing again. Opening a saved project no longer re-analyses either.
+- Right-click any step in the grid to mute it (shown as an outline), ghost it (plays quietly) or delete it (hidden and silent), in every bar. A small x, g or - marks changed steps. Clear one step, a lane or all of them from the same menu. Step changes are saved with the project and cleared when the preset changes.
+- Hit lights: on the Kit tab, a role's square pulses when it plays, and the number of the slice that played lights up in the role's colour.
+- History and Freeze: a faint bracket shows which bars 1x, 4x or 16x would catch. While frozen (or holding), the looped bars are tinted and the one playing is outlined, so the strip loops with the music instead of filling up with repeats.
+- Hover descriptions are back (they weren't showing at all), with full explanations for every macro, the kit controls, the grid's lane buttons and the sample editor.
+- Kit rows: GAIN (the role's level, -24 to +12 dB) replaces RELEASE. RELEASE is now in the sample editor as the R of the envelope, beside attack, hold, decay and sustain, and still on the grid (drag a lane). The editor's TRIM is gone.
+- Sample editor: dragging the waveform now moves the start in the same direction as the mouse.
+- New logo, with an aquamarine-to-white fade.
+
 ## 0.6 — Rate, refresh sample set, DAW owns the transport (2026-12-19)
 
 A new plugin, "Nodal Selecta 0.6", which installs beside 0.5.

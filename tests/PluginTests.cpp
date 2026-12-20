@@ -74,6 +74,27 @@ int main()
         check (e.sliceEditor().edit.isDefault(), "Reset returns the slice to as it was made");
     }
 
+    {   // Grid step changes: a muted step stays silent, and the change survives save and restore
+        NodalProcessor e;
+        e.setPlayConfigDetails (0, 2, 48000, 512);
+        e.prepareToPlay (48000, 512);
+        juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
+        for (int i = 0; i < 4; ++i) e.processBlock (b, m);   // the first preset load clears step changes, as any preset change does
+        e.post ([] (nodal::Player& pl) { pl.setStepMod (0, 0, nodal::Player::stepMute); pl.setStepMod (0, 4, nodal::Player::stepGhost); });
+        auto* prm = e.apvts.getParameter ("play"); prm->setValueNotifyingHost (1.f);
+        for (int i = 0; i < 20; ++i) e.processBlock (b, m);
+        const auto sn = e.snapshot();
+        check (sn.stepMods.size() > 0 && sn.stepMods[0].size() > 4 && sn.stepMods[0][0] == 1 && sn.stepMods[0][4] == 2, "step mute and ghost reach the editor");
+        juce::MemoryBlock st; e.getStateInformation (st);
+        NodalProcessor f;
+        f.setPlayConfigDetails (0, 2, 48000, 512);
+        f.prepareToPlay (48000, 512);
+        f.setStateInformation (st.getData(), (int) st.getSize());
+        for (int i = 0; i < 6; ++i) f.processBlock (b, m);
+        const auto fs = f.snapshot();
+        check (fs.stepMods.size() > 0 && fs.stepMods[0].size() > 4 && fs.stepMods[0][0] == 1 && fs.stepMods[0][4] == 2, "step changes survive save and restore");
+    }
+
     {   // As a VST3: the DAW alone starts and stops Nodal, at its tempo times Rate
         juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3);
         NodalProcessor h;

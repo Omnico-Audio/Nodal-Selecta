@@ -56,6 +56,7 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
         L.add (std::make_unique<AudioParameterFloat> (ParameterID { "drift_" + k, 1 }, n + " drift", NormalisableRange<float> (0, 12, 0.1f), 0.f));
         NormalisableRange<float> rel (0, (float) relMaxSeconds ((Role) r) * 1000, 0.1f); rel.setSkewForCentre (250);
         L.add (std::make_unique<AudioParameterFloat> (ParameterID { "rel_" + k, 1 }, n + " release (0 = natural)", rel, 0.f));
+        L.add (std::make_unique<AudioParameterFloat> (ParameterID { "gain_" + k, 1 }, n + " gain", NormalisableRange<float> (-24, 12, 0.1f), 0.f));
         b ("snap_" + k, n + " snap", false);
     }
     return L;
@@ -72,7 +73,10 @@ NodalProcessor::NodalProcessor()
     player.onBarQueued = [this] (const PlayedBar& b)
     {
         const juce::SpinLock::ScopedLockType l (snapLock);
-        recent.push_back (b); while (recent.size() > 40) recent.pop_front();
+        // Repeats of a frozen or held loop are kept apart, so a long freeze doesn't push the bars it loops
+        // out of the history
+        auto& q = b.frozen ? recentFrozen : recent;
+        q.push_back (b); while (q.size() > (b.frozen ? 6u : 40u)) q.pop_front();
     };
     startTimerHz (30);
 }
@@ -144,7 +148,7 @@ void NodalProcessor::applyParams()
         const juce::String k = kRoleKeys[r];
         auto& S = player.sound[(size_t) r];
         S.tune = val (s, "tune_" + k); S.bend = val (s, "bend_" + k); S.drift = val (s, "drift_" + k); S.slopeMs = val (s, "slope_" + k);
-        S.relMs = val (s, "rel_" + k); S.snap = val (s, "snap_" + k) > 0.5f;
+        S.relMs = val (s, "rel_" + k); S.gainDb = val (s, "gain_" + k); S.snap = val (s, "snap_" + k) > 0.5f;
     }
 }
 
@@ -162,6 +166,10 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
     applyParams();
+    if (stepModsPending.load() && player.currentPreset() == restoredStepPreset && player.pendingPreset() < 0)
+    {
+        player.stepMods = restoredStepMods; stepModsPending = false; poolsDirty = true;
+    }
 
     Player::Transport t;
     // In a DAW, Nodal always follows the DAW's transport, at the DAW's tempo times the Rate ratio. Scaling the
@@ -198,6 +206,7 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (l.isLocked())
     {
         audioSnap.ppq = t.ppq; audioSnap.playing = t.playing; audioSnap.bpm = t.bpm;
+        audioSnap.hitId = player.lastHitId; audioSnap.hitSerial = player.hitSerial;
         audioSnap.preset = player.currentPreset(); audioSnap.pending = player.pendingPreset();
         audioSnap.frozen = player.frozen(); audioSnap.waiting = player.queuedPresetWaiting();
         audioSnap.origin = player.engineOrigin(); audioSnap.every = player.engine.preset().every;
@@ -216,7 +225,7 @@ void NodalProcessor::fillPoolSnapshot()
         if (! P.empty()) { audioSnap.mainSeconds[(size_t) r] = P[0]->nat; audioSnap.mainFitDb[(size_t) r] = P[0]->fitTargetDb; }
     }
     audioSnap.useRec = player.useRec; audioSnap.recReady = ! player.rec[0].empty();
-    audioSnap.mutes = player.mutes; audioSnap.solos = player.solos;
+    audioSnap.mutes = player.mutes; audioSnap.solos = player.solos; audioSnap.stepMods = player.stepMods;
     audioSnap.locks.assign (player.engine.lanes().size(), false);
     for (auto& [i, lk] : player.engine.locks) if (i < (int) audioSnap.locks.size()) audioSnap.locks[(size_t) i] = true;
 }
@@ -226,11 +235,18 @@ NodalProcessor::Snapshot NodalProcessor::snapshot()
     const juce::SpinLock::ScopedLockType l (snapLock);
     Snapshot s = audioSnap;
     s.bars.assign (recent.begin(), recent.end());
+    for (auto& b : recentFrozen) if (s.bars.empty() || b.transportBar > s.bars.front().transportBar) s.bars.push_back (b);
+    std::stable_sort (s.bars.begin(), s.bars.end(), [] (const nodal::PlayedBar& a, const nodal::PlayedBar& b) { return a.transportBar < b.transportBar; });
     return s;
 }
 
 void NodalProcessor::timerCallback()
 {
+    if (recentDirty && recFile.existsAsFile() && session && juce::Time::getMillisecondCounter() - recentWrittenAt > 1000)
+    {
+        recentDirty = false; recentWrittenAt = juce::Time::getMillisecondCounter();
+        touchRecent (recFile, (double) session->getResult().totalSamples / std::max (1.0, session->getResult().sampleRate));
+    }
 
     // Is the host calling processBlock? Some hosts open the editor before audio starts, or not at all while
     // the audio engine is off. Then the editor still needs the kit to show, so fill it from here.
@@ -299,14 +315,14 @@ struct Progress : chopper::ProgressSink
 juce::String mmss (double s) { const int t = (int) std::lround (s); return juce::String (t / 60) + ":" + juce::String (t % 60).paddedLeft ('0', 2); }
 }
 
-void NodalProcessor::loadRecording (const juce::File& file)
+void NodalProcessor::loadRecording (const juce::File& file, juce::ValueTree saved, bool selectKit)
 {
     if (analysisThread) analysisThread->stopThread (4000);
     recProgress = 0; setStatus ("Analysing " + file.getFileName() + "...");
     struct T : juce::Thread
     {
-        NodalProcessor& o; juce::File f;
-        T (NodalProcessor& p, juce::File file) : juce::Thread ("Nodal analysis"), o (p), f (std::move (file)) {}
+        NodalProcessor& o; juce::File f; juce::ValueTree saved; bool selectKit;
+        T (NodalProcessor& p, juce::File file, juce::ValueTree sv, bool sel) : juce::Thread ("Nodal analysis"), o (p), f (std::move (file)), saved (sv), selectKit (sel) {}
         void run() override
         {
             auto s = std::make_unique<chopper::ChopperSession>();
@@ -315,7 +331,16 @@ void NodalProcessor::loadRecording (const juce::File& file)
             Progress prog (o.recProgress, [this] { return threadShouldExit(); });
             juce::String err;
             const double t0 = juce::Time::getMillisecondCounterHiRes();
-            if (! s->analyse (f, st, &prog, err)) { o.setStatus ("Couldn't analyse " + f.getFileName() + (err.isNotEmpty() ? ": " + err : juce::String())); return; }
+            // Known already? (saved with the project, or analysed before and cached) Then no re-analysis.
+            if (! saved.isValid()) saved = o.readCachedAnalysis (f);
+            const bool known = saved.isValid() && s->fromValueTree (saved) && s->hasResult() && ! s->getResult().kit.empty();
+            if (! known)
+            {
+                s = std::make_unique<chopper::ChopperSession>();
+                s->setRoleTemplate (std::vector<chopper::SoundType> (std::begin (kTemplate), std::end (kTemplate)));
+                if (! s->analyse (f, st, &prog, err)) { o.setStatus ("Couldn't analyse " + f.getFileName() + (err.isNotEmpty() ? ": " + err : juce::String())); return; }
+                o.writeCachedAnalysis (f, *s);
+            }
             if (threadShouldExit()) return;
             o.buildRecordingPools (*s, f);
             const auto& res = s->getResult();
@@ -323,14 +348,17 @@ void NodalProcessor::loadRecording (const juce::File& file)
             static const char* nm[] = { "Kick", "Snare", "Hat", "Rim", "Tom/Bell", "Shaker", "Tone", "Texture" };
             for (int k = 0; k < chopper::numSoundTypes; ++k) counts << (k ? ", " : "") << nm[k] << " " << res.typeCounts[(size_t) k];
             o.setStatus (f.getFileName() + " · " + mmss ((double) res.totalSamples / res.sampleRate) + " · " + juce::String ((int) res.slices.size())
-                         + " sounds found in " + juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000, 1) + " s · " + counts + ". Tone sounds are left out.");
-            juce::MessageManager::callAsync ([&o = o, ss = std::shared_ptr<chopper::ChopperSession> (std::move (s)), f = f]() mutable {
+                         + (known ? juce::String (" sounds, reloaded without analysing again") : " sounds found in " + juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000, 1) + " s")
+                         + " · " + counts + ". Tone sounds are left out.");
+            const double secs = (double) res.totalSamples / res.sampleRate;
+            juce::MessageManager::callAsync ([&o = o, ss = std::shared_ptr<chopper::ChopperSession> (std::move (s)), f = f, sel = selectKit, secs]() mutable {
                 o.session = ss; o.recFile = f;
-                if (auto* prm = o.apvts.getParameter ("kitRec")) prm->setValueNotifyingHost (1.f);
+                if (sel) if (auto* prm = o.apvts.getParameter ("kitRec")) prm->setValueNotifyingHost (1.f);
+                o.touchRecent (f, secs);
             });
         }
     };
-    analysisThread = std::make_unique<T> (*this, file);
+    analysisThread = std::make_unique<T> (*this, file, saved, selectKit);
     analysisThread->startThread();
 }
 
@@ -347,6 +375,7 @@ void NodalProcessor::refreshSampleSet()
         void run() override
         {
             const auto info = o.buildRecordingPools (*s, f);
+            o.recentDirty = true;
             o.setStatus (f.getFileName() + juce::String::fromUTF8 (" \xc2\xb7 sample set ") + juce::String (o.recBatch + 1) + juce::String::fromUTF8 (" \xc2\xb7 ") + info);
         }
     };
@@ -487,6 +516,7 @@ void NodalProcessor::setSliceEdit (const SliceEdit& e, bool audition)
         for (auto& x : P) if (x->id == v.id) x = sl;
         if (v.edit.isDefault()) sliceEdits.erase (editKey (v.rec, v.role, v.id)); else sliceEdits[editKey (v.rec, v.role, v.id)] = v.edit;
     }
+    if (v.rec) recentDirty = true;
     const int role = v.role, id = v.id; const bool rec = v.rec;
     post ([sl, role, id, rec, audition] (Player& pl) {
         auto& P = (rec ? pl.rec : pl.synth)[(size_t) role];
@@ -529,20 +559,17 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
     extra.setProperty ("uiTab", uiTab, nullptr);
     extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
     extra.setProperty ("recBatch", recBatch, nullptr);
-    {
-        juce::ValueTree eds ("edits");
-        const std::lock_guard<std::mutex> l (mtLock);
-        for (auto& [k, e] : sliceEdits)
+    {   // step changes on the grid, for the preset they were made on
+        const auto ss = snapshot();
+        juce::ValueTree st ("steps"); st.setProperty ("preset", ss.preset, nullptr);
+        for (size_t i = 0; i < ss.stepMods.size(); ++i)
         {
-            juce::ValueTree t ("e");
-            t.setProperty ("key", juce::String (k), nullptr); t.setProperty ("shift", e.shift, nullptr);
-            t.setProperty ("a", e.attackMs, nullptr); t.setProperty ("h", e.holdMs, nullptr); t.setProperty ("d", e.decayMs, nullptr); t.setProperty ("s", e.sustain, nullptr);
-            t.setProperty ("rev", e.reverse, nullptr); t.setProperty ("trim", e.trimDb, nullptr);
-            t.setProperty ("ft", e.filter, nullptr); t.setProperty ("ff", e.freq, nullptr); t.setProperty ("fq", e.q, nullptr); t.setProperty ("fg", e.filterDb, nullptr);
-            eds.appendChild (t, nullptr);
+            juce::String row; for (auto m : ss.stepMods[i]) row << (int) m;
+            st.setProperty (juce::Identifier ("l" + juce::String ((int) i)), row, nullptr);
         }
-        extra.appendChild (eds, nullptr);
+        extra.appendChild (st, nullptr);
     }
+    { const std::lock_guard<std::mutex> l (mtLock); extra.appendChild (editsToTree (sliceEdits, false), nullptr); }
     const auto snap = snapshot();
     for (int r = 0; r < numRoles; ++r)
     {
@@ -568,15 +595,21 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     {
         const std::lock_guard<std::mutex> l (mtLock);
         sliceEdits.clear();
-        for (auto t : extra.getChildWithName ("edits"))
-        {
-            SliceEdit e;
-            e.shift = t["shift"]; e.attackMs = t["a"]; e.holdMs = t["h"]; e.decayMs = t["d"]; e.sustain = t.getProperty ("s", 1.0);
-            e.reverse = t["rev"]; e.trimDb = t["trim"]; e.filter = t["ft"]; e.freq = t.getProperty ("ff", 1000.0); e.q = t.getProperty ("fq", 0.707); e.filterDb = t["fg"];
-            sliceEdits[t["key"].toString().toStdString()] = e;
-        }
+        editsFromTree (extra.getChildWithName ("edits"), sliceEdits);
     }
     synthStretch.fill (0);   // rebuild the synth kit with the restored edits
+    if (auto st = extra.getChildWithName ("steps"); st.isValid())
+    {
+        std::vector<std::vector<uint8_t>> mods;
+        for (int i = 0; i < 32; ++i)
+        {
+            const auto row = st.getProperty (juce::Identifier ("l" + juce::String (i))).toString();
+            if (row.isEmpty() && i >= (int) mods.size() + 8) break;
+            std::vector<uint8_t> v; for (auto ch : row) v.push_back ((uint8_t) juce::jlimit (0, 3, (int) (ch - '0')));
+            mods.push_back (v);
+        }
+        restoredStepMods = mods; restoredStepPreset = st["preset"]; stepModsPending = true;
+    }
     const bool orderIsRec = extra["orderIsRec"];
     for (int r = 0; r < numRoles; ++r)
     {
@@ -586,7 +619,7 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     }
     post ([o = savedSynthOrder] (Player& pl) { for (int r = 0; r < numRoles; ++r) reorder (pl.synth[(size_t) r], o[(size_t) r]); pl.spanChanged(); });
     const juce::File f (extra["recording"].toString());
-    if (f.existsAsFile()) loadRecording (f); // the recording must stay where it is, like Pullup Selecta's core recordings
+    if (f.existsAsFile()) loadRecording (f, extra.getChildWithName ("ChopperSession").createCopy(), false);   // the recording must stay where it is
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }
@@ -606,4 +639,129 @@ juce::String NodalProcessor::audioInfo() const
     const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
     return name + dot + juce::String (sampleRate / 1000.0, 1) + " kHz" + dot + "block " + juce::String (lastBlockSize.load())
          + dot + juce::String ((juce::int64) blocksProcessed.load()) + " blocks";
+}
+
+// ---------------------------------------------------------------------------
+// Recent recordings. Each analysis is cached (gzipped) by file path, size and date, so loading a recording
+// again is instant. The list also keeps each recording's sample set and slice edits, updated as you work,
+// so after a crash, Recent brings back the same kit even if the project was never saved.
+juce::File NodalProcessor::cacheDir()
+{
+    auto d = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Omnico Audio").getChildFile ("Nodal Selecta");
+    d.createDirectory();
+    return d;
+}
+juce::String NodalProcessor::cacheKey (const juce::File& f)
+{
+    return juce::String::toHexString ((f.getFullPathName() + "|" + juce::String (f.getSize()) + "|" + juce::String (f.getLastModificationTime().toMilliseconds())).hashCode64());
+}
+juce::ValueTree NodalProcessor::readCachedAnalysis (const juce::File& f)
+{
+    const auto file = cacheDir().getChildFile ("analyses").getChildFile (cacheKey (f) + ".nodal");
+    if (! file.existsAsFile()) return {};
+    juce::FileInputStream in (file);
+    if (! in.openedOk()) return {};
+    juce::GZIPDecompressorInputStream gz (in);
+    auto t = juce::ValueTree::readFromStream (gz);
+    return t.hasType ("ChopperSession") ? t : juce::ValueTree();
+}
+void NodalProcessor::writeCachedAnalysis (const juce::File& f, const chopper::ChopperSession& s)
+{
+    auto dir = cacheDir().getChildFile ("analyses"); dir.createDirectory();
+    const auto file = dir.getChildFile (cacheKey (f) + ".nodal");
+    juce::TemporaryFile tmp (file);
+    {
+        juce::FileOutputStream out (tmp.getFile());
+        if (! out.openedOk()) return;
+        juce::GZIPCompressorOutputStream gz (out, 6);
+        s.toValueTree().writeToStream (gz);
+    }
+    tmp.overwriteTargetFileWithTemporary();
+    // keep the cache small: the newest 24 analyses
+    auto all = dir.findChildFiles (juce::File::findFiles, false, "*.nodal");
+    std::sort (all.begin(), all.end(), [] (const juce::File& a, const juce::File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
+    for (int i = 24; i < all.size(); ++i) all.getReference (i).deleteFile();
+}
+
+juce::ValueTree NodalProcessor::editsToTree (const std::map<std::string, nodal::SliceEdit>& m, bool recOnly)
+{
+    juce::ValueTree eds ("edits");
+    for (auto& [k, e] : m)
+    {
+        if (recOnly && k.rfind ("rec_", 0) != 0) continue;
+        juce::ValueTree t ("e");
+        t.setProperty ("key", juce::String (k), nullptr); t.setProperty ("shift", e.shift, nullptr);
+        t.setProperty ("a", e.attackMs, nullptr); t.setProperty ("h", e.holdMs, nullptr); t.setProperty ("d", e.decayMs, nullptr); t.setProperty ("s", e.sustain, nullptr);
+        t.setProperty ("rev", e.reverse, nullptr); t.setProperty ("trim", e.trimDb, nullptr);
+        t.setProperty ("ft", e.filter, nullptr); t.setProperty ("ff", e.freq, nullptr); t.setProperty ("fq", e.q, nullptr); t.setProperty ("fg", e.filterDb, nullptr);
+        eds.appendChild (t, nullptr);
+    }
+    return eds;
+}
+void NodalProcessor::editsFromTree (const juce::ValueTree& eds, std::map<std::string, nodal::SliceEdit>& m)
+{
+    for (auto t : eds)
+    {
+        nodal::SliceEdit e;
+        e.shift = t["shift"]; e.attackMs = t["a"]; e.holdMs = t["h"]; e.decayMs = t["d"]; e.sustain = t.getProperty ("s", 1.0);
+        e.reverse = t["rev"]; e.trimDb = t["trim"]; e.filter = t["ft"]; e.freq = t.getProperty ("ff", 1000.0); e.q = t.getProperty ("fq", 0.707); e.filterDb = t["fg"];
+        m[t["key"].toString().toStdString()] = e;
+    }
+}
+
+void NodalProcessor::touchRecent (const juce::File& f, double seconds)
+{
+    const std::lock_guard<std::mutex> cl (cacheLock);
+    const auto listFile = cacheDir().getChildFile ("recent.xml");
+    juce::ValueTree list ("recent");
+    if (auto xml = juce::XmlDocument::parse (listFile)) list = juce::ValueTree::fromXml (*xml);
+    for (int i = list.getNumChildren(); --i >= 0;) if (list.getChild (i)["path"].toString() == f.getFullPathName()) list.removeChild (i, nullptr);
+    juce::ValueTree r ("r");
+    r.setProperty ("path", f.getFullPathName(), nullptr);
+    r.setProperty ("seconds", seconds, nullptr);
+    r.setProperty ("used", juce::Time::getCurrentTime().toMilliseconds(), nullptr);
+    r.setProperty ("batch", recBatch, nullptr);
+    { const std::lock_guard<std::mutex> l (mtLock); r.appendChild (editsToTree (sliceEdits, true), nullptr); }
+    list.addChild (r, 0, nullptr);
+    while (list.getNumChildren() > 12) list.removeChild (list.getNumChildren() - 1, nullptr);
+    if (auto xml = list.createXml()) xml->writeTo (listFile);
+}
+
+std::vector<NodalProcessor::RecentEntry> NodalProcessor::recentRecordings()
+{
+    const std::lock_guard<std::mutex> cl (cacheLock);
+    std::vector<RecentEntry> out;
+    if (auto xml = juce::XmlDocument::parse (cacheDir().getChildFile ("recent.xml")))
+        for (auto r : juce::ValueTree::fromXml (*xml))
+        {
+            RecentEntry e; e.file = juce::File (r["path"].toString()); e.seconds = r["seconds"];
+            e.used = juce::Time ((juce::int64) r["used"]); e.batch = r["batch"]; e.edits = r.getChildWithName ("edits").getNumChildren();
+            out.push_back (e);
+        }
+    return out;
+}
+
+void NodalProcessor::loadRecent (const juce::File& f)
+{
+    juce::ValueTree entry;
+    {
+        const std::lock_guard<std::mutex> cl (cacheLock);
+        if (auto xml = juce::XmlDocument::parse (cacheDir().getChildFile ("recent.xml")))
+            for (auto r : juce::ValueTree::fromXml (*xml)) if (r["path"].toString() == f.getFullPathName()) entry = r.createCopy();
+    }
+    recBatch = entry.isValid() ? (int) entry["batch"] : 0;
+    for (auto& o : savedRecOrder) o.clear();
+    {
+        const std::lock_guard<std::mutex> l (mtLock);
+        for (auto it = sliceEdits.begin(); it != sliceEdits.end();) it = it->first.rfind ("rec_", 0) == 0 ? sliceEdits.erase (it) : std::next (it);
+        if (entry.isValid()) editsFromTree (entry.getChildWithName ("edits"), sliceEdits);
+    }
+    if (sliceEd.rec) sliceEd.open = false;
+    loadRecording (f);
+}
+
+void NodalProcessor::clearRecent()
+{
+    const std::lock_guard<std::mutex> cl (cacheLock);
+    cacheDir().getChildFile ("recent.xml").deleteFile();
 }

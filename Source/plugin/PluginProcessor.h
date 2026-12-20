@@ -30,15 +30,12 @@ public:
     bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // a playing DAW is driving Nodal
     static juce::StringArray rateNames();                           // "1/0.25" ... "1/8"
     static double rateMultiplier (int index);                       // 4, 2, 1, 1/2 ... 1/8
-    void loadNewRecording (const juce::File& f)
-    {
-        recBatch = 0; for (auto& o : savedRecOrder) o.clear();
-        { const std::lock_guard<std::mutex> l (mtLock); for (auto it = sliceEdits.begin(); it != sliceEdits.end();) it = it->first.rfind ("rec_", 0) == 0 ? sliceEdits.erase (it) : std::next (it); }
-        if (sliceEd.rec) sliceEd.open = false;
-        loadRecording (f);
-    }
+    /** A recording chosen by the user (drop or Load). If it was used before, it comes back with its sample set
+        and edits, without re-analysing. */
+    void loadNewRecording (const juce::File& f) { loadRecent (f); }
     void refreshSampleSet();                                        // pick another 8 per role from the same recording
     bool canRefreshSamples() const { return session != nullptr; }
+    juce::File currentRecording() const { return recFile; }
     static constexpr int kCandidates = 32;                          // matches the analyser ranks per role
     juce::String audioInfo() const;                                 // host, sample rate, block size, blocks so far
     bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
@@ -72,6 +69,8 @@ public:
         std::array<double, nodal::numRoles> mainSeconds {}, mainRate {}, mainFitDb {};
         bool recReady = false, useRec = false;
         std::vector<bool> mutes, solos, locks;
+        std::array<int, nodal::numRoles> hitId {}; std::array<uint32_t, nodal::numRoles> hitSerial {};
+        std::vector<std::vector<uint8_t>> stepMods;
     };
     Snapshot snapshot();
 
@@ -95,7 +94,15 @@ public:
     void makeMain (int role, int id);
 
     // ---- recordings ----
-    void loadRecording (const juce::File& file);                  // analyses on a background thread
+    /** Analyses on a background thread, unless the analysis is already known: saved with the project
+        (`saved`), or in the cache of recent recordings. `selectKit` switches the kit to From recording. */
+    void loadRecording (const juce::File& file, juce::ValueTree saved = {}, bool selectKit = true);
+
+    // ---- recent recordings: kept outside the project, so a crash before saving loses nothing ----
+    struct RecentEntry { juce::File file; double seconds = 0; juce::Time used; int batch = 0; int edits = 0; };
+    std::vector<RecentEntry> recentRecordings();
+    void loadRecent (const juce::File& f);                          // same kit, sample set and edits as last time
+    void clearRecent();
     juce::String recordingStatus() const { const std::lock_guard<std::mutex> l (statusLock); return recStatus; }
     float recordingProgress() const { return recProgress.load(); }
 
@@ -108,8 +115,10 @@ private:
     std::mutex cmdLock;
     std::vector<std::function<void (nodal::Player&)>> commands;
     juce::SpinLock snapLock;
-    std::deque<nodal::PlayedBar> recent;
+    std::deque<nodal::PlayedBar> recent, recentFrozen;   // played bars, and the latest repeats of a freeze or hold
     void fillPoolSnapshot();                                       // call with snapLock held
+    // step changes restored from a project wait here until the player has loaded that preset (audio thread reads)
+    std::vector<std::vector<uint8_t>> restoredStepMods; int restoredStepPreset = -1; std::atomic<bool> stepModsPending { false };
     int recBatch = 0;      // which sample set: 0 = the best 8, then fresh draws
     std::atomic<bool> hostDriving { false }; std::atomic<int> lastBlockSize { 0 };
     std::atomic<int64_t> blocksProcessed { 0 }; int64_t lastBlocksSeen = -1; int audioSeenTicks = 1000;
@@ -142,6 +151,18 @@ private:
     static std::string editKey (bool rec, int role, int id) { return (rec ? "rec_" : "syn_") + roleKey (role).toStdString() + "_" + std::to_string (id); }
     nodal::SliceEdit findEdit (bool rec, int role, int id);
     nodal::SlicePtr findMt (bool rec, int role, int id);
+
+    // recent recordings cache (~/Library/Application Support/Omnico Audio/Nodal Selecta on a Mac)
+    std::mutex cacheLock;
+    std::atomic<bool> recentDirty { false };
+    juce::uint32 recentWrittenAt = 0;
+    static juce::File cacheDir();
+    static juce::String cacheKey (const juce::File& f);
+    juce::ValueTree readCachedAnalysis (const juce::File& f);
+    void writeCachedAnalysis (const juce::File& f, const chopper::ChopperSession& s);
+    void touchRecent (const juce::File& f, double seconds);         // move to the top, store the set and edits
+    static juce::ValueTree editsToTree (const std::map<std::string, nodal::SliceEdit>&, bool recOnly);
+    static void editsFromTree (const juce::ValueTree&, std::map<std::string, nodal::SliceEdit>&);
 
     void timerCallback() override;
     void applyParams();

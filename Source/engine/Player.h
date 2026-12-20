@@ -20,6 +20,7 @@ struct RoleSound
 {
     double tune = 0, bend = 0, drift = 0, slopeMs = 70;   // slope: how long the bend takes to glide home
     double relMs = 0;       // 0 = the main slice's natural length
+    double gainDb = 0;      // the role's level, on top of Fit to role
     bool snap = false;
 };
 
@@ -49,6 +50,18 @@ public:
     bool fitOn = true;
     double span = 24;
     std::vector<bool> mutes, solos;
+    /** Per-step changes made on the grid, [lane][step of the bar grid]. Applied when bars are queued, so the
+        engine (and its equivalence with the prototype) is untouched. Cleared when the preset changes. */
+    enum StepMod : uint8_t { stepNone = 0, stepMute = 1, stepGhost = 2, stepDelete = 3 };
+    std::vector<std::vector<uint8_t>> stepMods;
+    void setStepMod (int lane, int step, uint8_t mod);
+    uint8_t stepMod (int lane, int step) const
+    {
+        return lane >= 0 && lane < (int) stepMods.size() && step >= 0 && step < (int) stepMods[(size_t) lane].size() ? stepMods[(size_t) lane][(size_t) step] : stepNone;
+    }
+    // last slice each role played, for the kit rows' hit lights
+    std::array<int, numRoles> lastHitId {};
+    std::array<uint32_t, numRoles> hitSerial {};
 
     // --- control (call at block start) ---
     void loadPresetNow (int index);       // when stopped

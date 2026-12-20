@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
 
 # The version is the single source of truth for the plugin's name and IDs (same scheme as Pullup Selecta):
-# each major.minor version is its own plugin ("Nodal Selecta 0.6") with its own plugin code and bundle ID,
+# each major.minor version is its own plugin ("Nodal Selecta 0.7") with its own plugin code and bundle ID,
 # so versions install and load side by side. The patch number is for rebuilds of the same version.
 # Must come before project() so every target, JUCE included, is built to run on macOS 12 and later.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
-project(NodalSelecta VERSION 0.6.0 LANGUAGES C CXX)
+project(NodalSelecta VERSION 0.7.0 LANGUAGES C CXX)
 
 set(NS_VERSION_SHORT "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 set(NS_PRODUCT_NAME "Nodal Selecta ${NS_VERSION_SHORT}")
@@ -94,7 +94,7 @@ if(NS_BUILD_PLUGIN)
         COPY_PLUGIN_AFTER_BUILD TRUE
         VST3_CATEGORIES Instrument Drum)
 
-    juce_add_binary_data(ns_data SOURCES presets/presets.json)
+    juce_add_binary_data(ns_data SOURCES presets/presets.json Resources/logo.png)
 
     target_sources(NodalSelecta PRIVATE
         Source/plugin/PluginProcessor.cpp

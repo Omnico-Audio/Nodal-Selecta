@@ -53,7 +53,7 @@ ctest --test-dir build --output-on-failure        # engine equals the prototype,
 cmake -B build -DNS_BUILD_PLUGIN=OFF              # engine and tests only, no JUCE
 ```
 
-The plugin appears as **Nodal Selecta 0.6** (bundle id `com.omnicoaudio.nodalselecta.v0-6`), so each minor version installs beside the last. GitHub Actions builds and tests every push on macOS (Apple Silicon) and Linux, and each push to `phase-1` updates a preview release with a direct download. Before packaging, the Mac build loads the plugin in [pluginval](https://github.com/Tracktion/pluginval), the way a DAW does.
+The plugin appears as **Nodal Selecta 0.7** (bundle id `com.omnicoaudio.nodalselecta.v0-7`), so each minor version installs beside the last. GitHub Actions builds and tests every push on macOS (Apple Silicon) and Linux, and each push to `phase-1` updates a preview release with a direct download. Before packaging, the Mac build loads the plugin in [pluginval](https://github.com/Tracktion/pluginval), the way a DAW does.
 
 Prototype and presets:
 

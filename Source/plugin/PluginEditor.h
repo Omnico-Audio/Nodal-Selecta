@@ -35,7 +35,7 @@ public:
 
 /** An encoder bound to a parameter: drag from anywhere (right or up = more, shift = fine), no jump to the
     click point, double-click resets. Draws a label, its value and the slim track of the prototype. */
-class Encoder : public juce::Component
+class Encoder : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     Encoder (juce::RangedAudioParameter& p, juce::String label, bool bipolar, std::function<juce::String (float)> fmt, float resetValue);
@@ -58,7 +58,7 @@ private:
 
 class NodalView;
 
-class GridView : public juce::Component
+class GridView : public juce::Component, public juce::TooltipClient
 {
 public:
     explicit GridView (NodalView& e) : ed (e) {}
@@ -69,6 +69,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    juce::String getTooltip() override;           // depends on where the mouse is
     static constexpr int labelW = 300, rowH = 36, rulerH = 18;
 private:
     NodalView& ed;
@@ -86,13 +87,14 @@ public:
     explicit HistoryView (NodalView& e) : ed (e) {}
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    std::vector<const nodal::PlayedBar*> strip() const;   // the bars shown, oldest first (no freeze repeats)
     int64_t selFrom = -1, selTo = -1;
 private:
     NodalView& ed;
 };
 
 /** A drag value for things that aren't plugin parameters (the sample editor's per-slice settings). */
-class EditKnob : public juce::Component
+class EditKnob : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     EditKnob (juce::String label, juce::NormalisableRange<float> range, float resetValue, std::function<juce::String (float)> fmt, bool bipolar = false);
@@ -166,6 +168,8 @@ public:
     void closeSliceEditor();
     int editingRole() const { return proc.sliceEditor().open ? proc.sliceEditor().role : -1; }
     void updateKitVisibility();
+    void drawRoleMark (juce::Graphics&, int role, int x, int cy) const;
+    std::array<uint32_t, nodal::numRoles> lastHitSerial {}; std::array<double, nodal::numRoles> hitAt {}; std::array<int, nodal::numRoles> hitWhich {};
     int rowY (int role) const;
 
     NodalProcessor& proc;
@@ -190,9 +194,10 @@ public:
 
 private:
     NodalLookAndFeel lnf;
+    std::unique_ptr<juce::TooltipWindow> tips;     // hover descriptions (none show without one)
     GridView grid { *this };
     HistoryView history { *this };
-    juce::TextButton refreshB { "Refresh sample set" }, playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
+    juce::TextButton recentB { "Recent" }, refreshB { "Refresh sample set" }, playB { "PLAY" }, prevB { juce::String::fromUTF8 ("\xe2\x80\xb9") }, nextB { juce::String::fromUTF8 ("\xe2\x80\xba") }, lockSeedB { "Lock seed" },
         freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
         releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
     std::array<juce::TextButton, 3> flen;
