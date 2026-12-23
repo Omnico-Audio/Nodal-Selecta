@@ -28,8 +28,8 @@ public:
     int uiTab = 0;         // editor tab: 0 macros, 1 kit
     bool audioRunning() const { return audioSeenTicks < 20; }
     bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // a playing DAW is driving Nodal
-    static juce::StringArray rateNames();                           // "1/0.25" ... "1/8"
-    static double rateMultiplier (int index);                       // 4, 2, 1, 1/2 ... 1/8
+    static juce::StringArray rateNames();                           // "9/1" ... "1/1" ... "1/9"
+    static double rateMultiplier (int index);                       // 9 ... 1 ... 1/9
     /** A recording chosen by the user (drop or Load). If it was used before, it comes back with its sample set
         and edits, without re-analysing. */
     void loadNewRecording (const juce::File& f) { loadRecent (f); }

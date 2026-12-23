@@ -487,7 +487,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     for (int i = 0; i < names.size(); ++i)
     {
         auto& b = rateB[(size_t) i]; b.setButtonText (names[i]); b.getProperties().set ("chip", true); b.getProperties().set ("size", 11.f);
-        b.setTooltip ("Play at the DAW's tempo x " + names[i] + " (phase-locked to the DAW's bars)");
+        b.setTooltip ("Play at the DAW's tempo x " + names[i] + " (" + (NodalProcessor::rateMultiplier (i) >= 1 ? juce::String (juce::roundToInt (NodalProcessor::rateMultiplier (i))) + " times as fast" : "1/" + juce::String (juce::roundToInt (1 / NodalProcessor::rateMultiplier (i))) + " speed") + "), locked to the DAW's bars");
         b.onClick = [this, i] { setParam ("rate", (float) i); };
         addAndMakeVisible (b);
     }
@@ -643,14 +643,9 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
         auto* bendE = add ("bend_" + k, "BEND", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String ((int) v) + " st"; }, 0);
         for (float o = -60; o <= 60; o += 12) { tuneE->detents.push_back (o); bendE->detents.push_back (o); }
         bendE->detentWidth = 1.f;
-        add ("slope_" + k, "SLOPE", false, [] (float v) { return fmtMs (v); }, 70.f)
-            ->setTooltip ("SLOPE: how long BEND takes to glide back to the normal pitch, from 5 ms (a click of pitch) to 4 s (a long dive). 70 ms is a classic drum pitch drop.");
+        add ("slope_" + k, "SLOPE", false, [] (float v) { return fmtMs (v); }, 70.f);
         add ("drift_" + k, "DRIFT", false, [] (float v) { return U8 ("\xc2\xb1") + juce::String (v, 1); }, 0);
-        tuneE->setTooltip ("TUNE: pitch for every slice of this role, in semitones (up to 5 octaves either way). The drag sticks briefly at each octave.");
-        bendE->setTooltip ("BEND: each hit starts this many semitones away and glides back to its pitch, for drops (positive) or rises (negative). SLOPE sets how long the glide takes. The drag sticks briefly at each octave.");
-        kitEnc.back()->setTooltip ("DRIFT: a small random pitch change on every hit, up to this many semitones, so repeats don't sound identical. The same seed gives the same drift. Bells are held to a narrow range so they never form a melody.");
-        add ("gain_" + k, "GAIN", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }, 0)
-            ->setTooltip ("GAIN: this role's level, on top of Fit to role. Release is now in the sample editor (double-click a slice number) and on the grid (drag a lane).");
+        add ("gain_" + k, "GAIN", true, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }, 0);
         auto& sb = snapB[(size_t) r]; sb.setButtonText ("Snap"); addAndMakeVisible (sb);
         sb.setTooltip ("Snap pitched slices to the nearest semitone (uses the pitch the analyser measured)");
         sb.onClick = [this, k] { setParam ("snap_" + k, param ("snap_" + k) > 0.5f ? 0.f : 1.f); };
@@ -872,7 +867,7 @@ void NodalView::showTab (int t)
     tab = juce::jlimit (0, 1, t);
     proc.uiTab = tab;
     const bool m = tab == 0;
-    for (int i = 0; i < 9; ++i) macros[(size_t) i]->setVisible (m);
+    for (int i = 0; i < 10; ++i) macros[(size_t) i]->setVisible (m);
     memLen.setVisible (m);
     for (auto* b : { &synthB, &recB, &fitB, &loadB, &recentB, &refreshB }) b->setVisible (! m);
     spanEnc->setVisible (! m);
@@ -1044,10 +1039,10 @@ void NodalView::resized()
     else
     {
         x += 30;   // room for the RATE label
-        for (auto& b : rateB) { const int w = 12 + 7 * b.getButtonText().length(); b.setBounds (x, 22, w, 32); x += w + 1; }
-        x += 22;
+        for (auto& b : rateB) { b.setBounds (x, 22, 29, 32); x += 30; }
+        x += 18;
     }
-    macros[9]->setBounds (x, 22, 124, 32);
+    juce::ignoreUnused (x);
     auto top = juce::Rectangle<int> (X, 22, W, 32);
     flen[2].setBounds (top.removeFromRight (34)); flen[1].setBounds (top.removeFromRight (28)); flen[0].setBounds (top.removeFromRight (28));
     freezeB.setBounds (top.removeFromRight (76)); top.removeFromRight (10);
@@ -1072,8 +1067,8 @@ void NodalView::resized()
     const int gap = 28;
     for (int rowI = 0; rowI < 2; ++rowI)
     {
-        const int n = rowI == 0 ? 5 : 4, w = (W - gap * (n - 1)) / n, y = macroArea.getY() + rowI * 58;
-        for (int k = 0; k < n; ++k) macros[(size_t) (rowI == 0 ? k : 5 + k)]->setBounds (X + k * (w + gap), y, w, 34);
+        const int n = 5, w = (W - gap * (n - 1)) / n, y = macroArea.getY() + rowI * 58;
+        for (int k = 0; k < n; ++k) macros[(size_t) (rowI == 0 ? k : 5 + k)]->setBounds (X + k * (w + gap), y, w, 34);   // row 2: dynamics, feel, ornament, texture, swing
     }
     memLen.setBounds (macros[3]->getRight() - 84, macros[3]->getBottom() + 1, 84, 18);
     kitArea = { X, panelY, W, 28 };

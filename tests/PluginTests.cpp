@@ -158,12 +158,14 @@ int main()
         check (std::abs (h.snapshot().bpm - 120.0) < 1e-6, "Rate 1/1 plays at the DAW's tempo");
         host.playing = false; run (10);
         check (! h.snapshot().playing, "the DAW stops it");
-        set ("rate", 4.f); host.playing = true; host.ppq = 12; run (20);   // "1/3"
+        set ("rate", 10.f); host.playing = true; host.ppq = 12; run (20);   // "1/3"
         const auto sn = h.snapshot();
         check (std::abs (sn.bpm - 40.0) < 1e-6, "Rate 1/3 plays at a third of the DAW's tempo");
         check (std::abs (sn.ppq - (host.ppq - 512 * 2.0 / 48000) / 3.0) < 1e-6, "Rate 1/3 scales the DAW's beat position, so it stays in phase");
-        set ("rate", 0.f); run (5);   // "1/0.25"
-        check (std::abs (h.snapshot().bpm - 480.0) < 1e-6, "Rate 1/0.25 plays at four times the DAW's tempo");
+        set ("rate", 0.f); run (5);   // "9/1"
+        check (std::abs (h.snapshot().bpm - 1080.0) < 1e-6, "Rate 9/1 plays at nine times the DAW's tempo");
+        set ("rate", 16.f); run (5);  // "1/9"
+        check (std::abs (h.snapshot().bpm - 120.0 / 9) < 1e-6, "Rate 1/9 plays at a ninth of the DAW's tempo");
         h.setPlayHead (nullptr);
     }
 

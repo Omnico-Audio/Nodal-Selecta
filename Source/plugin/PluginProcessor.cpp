@@ -40,7 +40,7 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
     f ("tempo", "Tempo (Standalone)", 60, 180, 124, 1);
     f ("swing", "Swing", 50, 66, 54, 1);
     b ("play", "Play (internal clock)", false);
-    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "rate", 1 }, "Rate (x DAW tempo)", NodalProcessor::rateNames(), 2));
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "rate", 1 }, "Rate (x DAW tempo)", NodalProcessor::rateNames(), 8));
     b ("freeze", "Freeze", false);
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "freezeLen", 1 }, "Freeze length", StringArray { "1x", "4x", "16x" }, 1));
     b ("fit", "Fit to role", true);
@@ -686,11 +686,14 @@ int NodalProcessor::midiNoteFor (int role)
     return notes[juce::jlimit (0, nodal::numRoles - 1, role)];
 }
 
-juce::StringArray NodalProcessor::rateNames() { return { "1/0.25", "1/0.5", "1/1", "1/2", "1/3", "1/4", "1/5", "1/6", "1/7", "1/8" }; }
+juce::StringArray NodalProcessor::rateNames()
+{
+    return { "9/1", "8/1", "7/1", "6/1", "5/1", "4/1", "3/1", "2/1", "1/1", "1/2", "1/3", "1/4", "1/5", "1/6", "1/7", "1/8", "1/9" };
+}
 double NodalProcessor::rateMultiplier (int index)
 {
-    static const double den[] = { 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8 };
-    return 1.0 / den[juce::jlimit (0, 9, index)];
+    index = juce::jlimit (0, 16, index);
+    return index <= 8 ? (double) (9 - index) : 1.0 / (index - 7);   // 9/1 ... 1/1 ... 1/9
 }
 
 juce::String NodalProcessor::audioInfo() const

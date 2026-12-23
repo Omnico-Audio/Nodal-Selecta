@@ -203,7 +203,7 @@ private:
     std::array<juce::TextButton, 3> flen;
     juce::TextButton tabMacrosB { "MACROS" }, tabKitB { "KIT" };
     std::array<juce::TextButton, 5> sizeB;
-    std::array<juce::TextButton, 10> rateB;
+    std::array<juce::TextButton, 17> rateB;
     int tab = 0;
     juce::ComboBox presetBox;
     juce::Slider tempo, seed, swing;
