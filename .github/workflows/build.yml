@@ -34,6 +34,7 @@ jobs:
           mkdir -p "$out"
           cp -R build/NodalSelecta_artefacts/Release/VST3/*.vst3 "$out/"
           cp -R build/NodalSelecta_artefacts/Release/Standalone/*.app "$out/"
+          cp docs/MANUAL.md "$out/Nodal Selecta $NS_VERSION Manual.md"
           for b in "$out"/*.vst3 "$out"/*.app; do
             xattr -cr "$b"
             codesign --force --deep --sign - --timestamp=none "$b"

@@ -7,6 +7,7 @@ A new plugin, "Nodal Selecta 0.9", which installs beside 0.8.
 - RATE now has 17 ratios of the DAW's tempo: 9/1, 8/1 ... 2/1, 1/1, 1/2 ... 1/9 (1/1 is the default). All stay locked to the DAW's bars.
 - SWING moves to the Macros tab, as the fifth control in the second row, to make room for the ratios.
 - No hover descriptions on the kit rows' TUNE, BEND, SLOPE, DRIFT and GAIN.
+- A user manual (`docs/MANUAL.md`), also included in the download: every control, the seed and how to use it, recordings and the sample editor, outputs, what is saved, and troubleshooting.
 
 ## 0.8 — separate outputs (2026-12-20)
 

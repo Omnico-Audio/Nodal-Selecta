@@ -4,6 +4,8 @@ A stochastic minimal drum sequencer. It writes percussion patterns from rules, l
 
 **Status: Phase 1, the first JUCE plugin build (VST3 and Standalone, Apple Silicon first).** The C++ engine is a port of the browser prototype's engine and is tested to render the same bars. The recording analyser comes from [Pullup Selecta](https://github.com/Omnico-Audio/Pullup-Selecta).
 
+**[User manual](docs/MANUAL.md)**: everything the plugin does, how to use it, and what is saved. It's also in every download.
+
 - Playable prototype: <https://claude.ai/artifact/EkvwtqcDGUVEeKXW4XzYbW>, or open `prototype/index.html` in a browser
 - Spec, rulebook and preset list: [docs/SPEC.md](docs/SPEC.md)
 - Research behind it: [docs/research](docs/research)
