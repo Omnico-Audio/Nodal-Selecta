@@ -1,6 +1,6 @@
 # Nodal Selecta — User Manual
 
-*For version 0.9. Nodal Selecta is a VST3 drum sequencer (and Standalone app) by Omnico Audio.*
+*For version 0.9. Nodal Selecta is a VST3 drum sequencer (and Standalone app) for Mac and Windows by Omnico Audio.*
 
 Nodal Selecta plays minimal, evolving percussion. You don't place notes: you choose a preset, shape it with a handful of macros, and Nodal keeps generating variations around it, bar after bar. It plays its own synth drum kit, or a kit sliced automatically from any long recording you drop in. Percussion only: no bass, no melody.
 
@@ -31,9 +31,11 @@ Nodal Selecta plays minimal, evolving percussion. You don't place notes: you cho
 
 ## 1. Installing
 
-Nodal Selecta is built for Apple Silicon Macs running macOS 12 or later.
+Nodal Selecta runs on Apple Silicon Macs with macOS 12 or later, and on 64-bit Windows.
 
-1. Download the zip for the version you want from the project's Releases page and unzip it.
+**Mac**
+
+1. Download the macOS zip for the version you want from the project's Releases page and unzip it.
 2. Copy `Nodal Selecta 0.9.vst3` to `~/Library/Audio/Plug-Ins/VST3/`. The Standalone `.app` can go anywhere.
 3. The download isn't signed by Apple yet, so macOS blocks it the first time. Run this once in Terminal:
    ```
@@ -41,6 +43,12 @@ Nodal Selecta is built for Apple Silicon Macs running macOS 12 or later.
    ```
    Do the same for the `.app` (using wherever you put it).
 4. Rescan plugins in your DAW. Nodal appears as an instrument from Omnico Audio.
+
+**Windows**
+
+1. Download the Windows zip and unzip it.
+2. Copy the `Nodal Selecta 0.9.vst3` folder to `C:\Program Files\Common Files\VST3\`. The Standalone `.exe` can go anywhere.
+3. Rescan plugins in your DAW. The download isn't signed yet, so Windows may warn the first time you open the Standalone: choose More info, then Run anyway.
 
 Each version has its own name and ID (Nodal Selecta 0.8, 0.9, ...), so versions install side by side and old projects keep the version they were made with.
 
