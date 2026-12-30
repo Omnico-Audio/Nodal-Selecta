@@ -50,6 +50,10 @@ struct Slice
     std::shared_ptr<const std::vector<float>> raw;        // synth: the unedited sound
     double srcStartSec = -1;                              // recording: where the analyser put the slice (-1 = synth)
     double baseNat = 0;                                   // natural length before editing
+    // Club Pass (Club.h)
+    std::shared_ptr<const std::vector<float>> dry;        // the sound before Club Pass, when it is on
+    double dryNat = 0, dryF0 = 0, loudDb = -100;
+    bool clubLevel = false;
     double seconds() const { return data.size() / sampleRate; }
 };
 using SlicePtr = std::shared_ptr<Slice>;
@@ -90,6 +94,8 @@ struct RoleFilters
 void measureForFit (Slice& s, Role r);
 /** Gain to the spectral-slope target at this span (spec default 45 dB; Nodal uses 24), with trims and a -1 dBFS ceiling. */
 void applySpan (Slice& s, Role r, double spanDb);
+
+double clubTargetDb (Role r, double spanDb);   // Club.cpp
 
 // ---- synth kit ----
 constexpr double kSynthNatural[numRoles] = { 0.5, 0.35, 0.18, 0.08, 0.9, 0.22, 2.6 };

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.10 — snapshots, undo, MIDI drag-out and the shared engine (2026-12-31)
+
+A new plugin, "Nodal Selecta 0.10", which installs beside 0.9. With nothing new switched on, all 52 presets play the same notes and the same audio as 0.9.
+
+- **Start here:** eight presets that groove straight away. The preset menu still opens every preset bare, at Density 0.
+- **Undo and Redo** for knobs, presets, step changes, locks, mutes, Shuffle, Remix and Commit.
+- **Snapshots and morph:** eight snapshots that arrive on the next bar or phrase, a morph that drops the quietest hits first, and Hold to change.
+- **Phrase length (off by default):** mutations wait for an 8, 16 or 32-bar line.
+- **Drag MIDI out:** the last 1, 4, 8 or 16 bars as you heard them. Each role has its own MIDI note, channel and velocity. The notes are the same as before until you change them.
+- **Duck output** for sidechaining a bass to the kick, even when the kick is muted. Role mutes, Kick only and MIDI learn.
+- **Club Pass** on the Kit tab: punch, sub, a synth layer, tuning to a key and levelling by the hit. All off by default.
+- **Floor meter**, which reads the groove and never changes it.
+- Lock, Mute and Solo are written out, step actions have buttons, and idle text is brighter.
+- **Audio Unit for Logic, CLAP, and Intel Macs** in the same download.
+
+**Fixed**
+
+- Reopening a project reset Density, Complexity, Ornament, Texture, Variety and Swing.
+- Commits, locks, mutes, solos, Shuffle and Remix were not saved with the project.
+- Saving a project while its recording was missing or still loading lost the recording for good.
+- Bars you looped back to kept playing with the settings from their first pass.
+- Loops that wrapped inside an audio block could skip a bar, and a DAW count-in before bar 1 could crash the plugin.
+- A preset brought in mid-song could play differently after reopening.
+- Swing arrived late when a preset change was bounced faster than real time.
+
 ## 0.9 — 17 rate ratios (2026-12-23)
 
 A new plugin, "Nodal Selecta 0.9", which installs beside 0.8.

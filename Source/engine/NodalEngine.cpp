@@ -207,6 +207,9 @@ const State& Engine::state (int b)
                 if (std::none_of (r.begin(), r.end(), [] (int x) { return x; })) r[0] = 1;
                 s0.regs.emplace_back (l.g.id, r);
             }
+        // a reopened project's commits and locks hold from its first bar
+        for (auto& o : overrides) if (o.bar <= 0) { auto& st = s0.lanes[(size_t) o.lane]; st.pp = o.pp; st.gf = o.gf; st.anchor = o.pp; st.rot = 0; st.hasPP = true; }
+        for (auto& [i, k] : locks) if (k.bar <= 0 && i < (int) s0.lanes.size()) s0.lanes[(size_t) i] = k.st;
         S.push_back (std::move (s0));
     }
     while ((int) S.size() <= b) { auto nx = step (S.back(), (int) S.size()); S.push_back (std::move (nx)); }
@@ -217,13 +220,24 @@ bool Engine::mutable_ (const Lane& l) const { return (l.g.t == "pat" || l.g.t ==
 State Engine::step (const State& prev, int b)
 {
     State s; s.lanes = prev.lanes; s.regs = prev.regs;
-    const int every = P.every; const double mut = mutEff();
-    const bool phraseEdge = b % every == 0;
+    const int every = std::max (1, P.every); const double mut = mutEff();
+    // Normally one chance to mutate every few bars. With Phrase Lock, the chances that fell inside the last phrase
+    // are all taken on its line, each with its own dice, so the pattern evolves as much but changes only there.
+    std::vector<int> edges;
+    if (! lock.on()) edges.push_back (b);
+    else if (selecta::floorMod (b + songBar0, lock.bars) == 0)
+        for (int vb = std::max (1, b - lock.bars + 1); vb <= b; ++vb) if ((b - vb) % every == 0) edges.push_back (vb);
+    if (edges.empty()) edges.push_back (b);
+    const bool mayChange = lock.on() ? selecta::floorMod (b + songBar0, lock.bars) == 0 : b % every == 0;
+    for (size_t pass = 0; pass < edges.size(); ++pass)
+    {
+    const int now = b; const bool last = pass + 1 == edges.size(), phraseEdge = mayChange;
+    { const int b = edges[pass];   // the bar whose dice this chance uses
     for (auto& l : L)
     {
         const int i = l.i; auto& st = s.lanes[(size_t) i];
         auto lk = locks.find (i);
-        if (lk != locks.end() && b >= lk->second.bar) { st = lk->second.st; continue; }
+        if (lk != locks.end() && now >= lk->second.bar) { st = lk->second.st; continue; }
         if (l.hasRotWalk && phraseEdge)
         {
             st.walk = st.walk + l.rwTheta * (l.rwMu - st.walk) + l.rwSigma * gaussian ({ seed, i, b, MISC }) * mut * 2;
@@ -239,7 +253,7 @@ State Engine::step (const State& prev, int b)
                 s.changed.emplace_back (i, "pulses " + std::to_string (k));
             }
         }
-        if (l.g.t == "ca" && b % l.g.every == 0)
+        if (last && l.g.t == "ca" && now % l.g.every == 0)
         {
             const int n = (int) st.ca.size(), rule = l.g.rule; std::vector<int> nx;
             for (int j = 0; j < n; ++j) { const int c = (st.ca[(size_t) ((j - 1 + n) % n)] << 2) | (st.ca[(size_t) j] << 1) | st.ca[(size_t) ((j + 1) % n)]; nx.push_back ((rule >> c) & 1); }
@@ -270,7 +284,7 @@ State Engine::step (const State& prev, int b)
             }
         }
     // anchored mutation: 1-2 lanes, small edit, bounded drift from the anchor
-    const Forced* fz = nullptr; for (auto& f : forced) if (f.bar == b) { fz = &f; break; }
+    const Forced* fz = nullptr; if (last) for (auto& f : forced) if (f.bar == now) { fz = &f; break; }
     if ((b > 0 && phraseEdge && hashUnit ({ seed, b, MUT }) < mut) || fz)
     {
         std::vector<const Lane*> cand;
@@ -294,6 +308,8 @@ State Engine::step (const State& prev, int b)
                 }
             }
         }
+    }
+    }
     }
     for (auto& o : overrides)
         if (o.bar == b)
@@ -432,8 +448,16 @@ const BarRender& Engine::render (int b)
     best.bar = b;
     return cache[b] = std::move (best);
 }
+int64_t Engine::lanePosition (const Lane& l, int b, int s, int64_t g, int len) const
+{
+    if (! lock.on()) return g % len;
+    return selecta::floorMod (lock.localPosition<int64_t> ((b + songBar0) * BAR + (int64_t) s * l.res, (int64_t) len * l.res) / l.res, len);
+}
 BarRender Engine::renderTry (int b, int tryN)
 {
+    // Counters that turn over every so many bars (rotations, length cycles, fills, answers) follow the phrase when locked
+    const int64_t songBar = b + songBar0;
+    const int B = lock.on() ? (int) selecta::floorMod (songBar, lock.bars) : b;
     const State& S0 = state (b);
     const auto& M = macros;
     BarRender out;
@@ -449,19 +473,19 @@ BarRender Engine::renderTry (int b, int tryN)
         const LaneState& st = S0.lanes[(size_t) l.i];
         const int spb = BAR / l.res; const int64_t first = (int64_t) b * BAR / l.res;
         LaneCells lc; lc.lane = l.i; lc.spb = spb;
-        int len = l.len; if (! l.lens.empty()) len = l.lens[(size_t) ((b / l.lensEvery) % (int) l.lens.size())];
+        int len = l.len; if (! l.lens.empty()) len = l.lens[(size_t) ((B / l.lensEvery) % (int) l.lens.size())];
         int64_t phaseRot = 0; int phaseOff = 0;
-        if (l.phase) { const int64_t tot = (int64_t) b * l.phase; phaseRot = tot / l.res; phaseOff = (int) (tot % l.res); }
-        const int rotE = l.rotEvery ? b / l.rotEvery : 0;
-        const double morph = l.morph ? 0.5 - 0.5 * std::cos (6.2831853 * b / l.morph) : 1;
+        if (l.phase) { const int64_t tot = (int64_t) B * l.phase; phaseRot = tot / l.res; phaseOff = (int) (tot % l.res); }
+        const int rotE = l.rotEvery ? B / l.rotEvery : 0;
+        const double morph = l.morph ? 0.5 - 0.5 * std::cos (6.2831853 * B / l.morph) : 1;
         bool prevHit = false; std::vector<int> hawk; int64_t drunkPos = -1; int clusters = 0;
         for (int s = 0; s < spb; ++s)
         {
             const int64_t g = first + s; const int tick = s * l.res; const double w = weight (tick);
-            int64_t pos = ! l.lens.empty() ? s % len : g % len;
+            int64_t pos = ! l.lens.empty() ? s % len : lanePosition (l, b, s, g, len);
             if (l.drunk)
             {
-                if (drunkPos < 0) drunkPos = g % len;
+                if (drunkPos < 0) drunkPos = lanePosition (l, b, s, g, len);
                 else { const double r = hashUnit ({ seed, l.i, b, s, MISC }); drunkPos = (drunkPos + (r < 0.05 ? 0 : r < 0.15 ? 2 : 1)) % len; }
                 pos = drunkPos;
             }
@@ -491,23 +515,23 @@ BarRender Engine::renderTry (int b, int tryN)
             else if (gt == "not")
             {
                 const auto& o = L[(size_t) l.g.of]; const auto& os = S0.lanes[(size_t) o.i];
-                const double op = ppAt (o, os, S0, (int) (g % o.len)); const bool of = fired[(size_t) o.i].count (tick) > 0;
+                const double op = ppAt (o, os, S0, (int) lanePosition (o, b, s, g, o.len)); const bool of = fired[(size_t) o.i].count (tick) > 0;
                 p = op < 0.5 ? 1 : (! of ? l.g.take : 0);
             }
             else if (gt == "alt") p = fired[(size_t) l.g.of].count (tick) ? 0 : 1;
             else if (gt == "tihai")
             {
-                const int ph = l.g.phrase, k = b / ph;
+                const int ph = l.g.phrase; const int64_t T = lock.on() ? songBar : b; const int k = (int) (T / ph);
                 auto on = [&] (int q) { return hashUnit ({ seed, l.i, q, MISC, 41 }) < l.g.p; };
                 static const int strokes[] = { 4, 5, 6, 9, 10, 11, 14, 15 };
-                if ((b + 1) % ph == 0 && on (k)) p = std::find (std::begin (strokes), std::end (strokes), s) != std::end (strokes) ? 1 : 0;
-                if (b % ph == 0 && b > 0 && on (k - 1) && s == 0) p = 1;
+                if ((T + 1) % ph == 0 && on (k)) p = std::find (std::begin (strokes), std::end (strokes), s) != std::end (strokes) ? 1 : 0;
+                if (T % ph == 0 && T > 0 && on (k - 1) && s == 0) p = 1;
             }
             // conditions, fills, khali
-            for (auto& c : l.cond) if (c[0] == pos && b % c[2] != c[1] - 1) p = 0;
-            if (l.hasKhali && b % l.khaliOf == l.khaliBar && s > 0) p *= l.khaliMult;
+            for (auto& c : l.cond) if (c[0] == pos && B % c[2] != c[1] - 1) p = 0;
+            if (l.hasKhali && B % l.khaliOf == l.khaliBar && s > 0) p *= l.khaliMult;
             const int fillMax = l.fill.empty() ? 1 : *std::max_element (l.fill.begin(), l.fill.end());
-            if (! l.fill.empty() && (std::find (l.fill.begin(), l.fill.end(), (b % fillMax) + 1) != l.fill.end() || isFill))
+            if (! l.fill.empty() && (std::find (l.fill.begin(), l.fill.end(), (B % fillMax) + 1) != l.fill.end() || isFill))
             {
                 if (! l.fillPat.empty()) { std::vector<double> fpp; std::vector<int> fgf; patToPP (l.fillPat, fpp, fgf); p = fpp[(size_t) (pos % (int64_t) fpp.size())]; ghost = fgf[(size_t) (pos % (int64_t) fgf.size())] != 0; }
                 else if (w <= 0.4) p = std::max (p, 0.35);
@@ -584,7 +608,7 @@ BarRender Engine::renderTry (int b, int tryN)
             e.excerpt = l.excerpt;
             out.events.push_back (e);
         }
-        lc.len = len; lc.pos0 = (int) (first % len);
+        lc.len = len; lc.pos0 = (int) lanePosition (l, b, 0, first, len);
         out.cells.push_back (std::move (lc));
     }
     // syncopation (Longuet-Higgins & Lee style) on a 16-step grid, Texture excluded

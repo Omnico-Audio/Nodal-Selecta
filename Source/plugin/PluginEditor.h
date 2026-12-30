@@ -2,11 +2,12 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
+#include "Panels.h"
 
 // Matrix Pastel with the aquamarine accent (board N, MinMatrixAqua) — the prototype's look.
 namespace NCol
 {
-const juce::Colour bg { 0xff070807 }, ink { 0xffe8e6da }, ink2 { 0xffbdbbaf }, mute { 0xff6a6b60 }, faint { 0xff1a1b17 },
+const juce::Colour bg { 0xff070807 }, ink { 0xffe8e6da }, ink2 { 0xffbdbbaf }, mute { 0xff8c8d80 }, faint { 0xff1a1b17 },
                    beat { 0xff34362e }, track { 0xff171814 }, acc { 0xff7fd1c1 };
 inline juce::Colour role (int r)
 {
@@ -70,7 +71,13 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     juce::String getTooltip() override;           // depends on where the mouse is
-    static constexpr int labelW = 300, rowH = 36, rulerH = 18;
+    static constexpr int labelW = 340, rowH = 36, rulerH = 18;
+    static constexpr int kLaneButtons = 5, buttonsW = 122;
+    static juce::Rectangle<int> laneButtonAt (int k);   // inside a row
+    int selLane = -1, selStep = -1;                     // the step the buttons under the grid act on
+    void selectStep (int lane, int step);
+    void applyStep (int what);                          // 1 mute, 2 ghost, 3 delete, 4 clear, 5 clear lane, 6 clear all
+    int stepModAt (int lane, int step) const;
 private:
     NodalView& ed;
     int laneAt (int y) const;                       // lane index under y, or -1
@@ -183,12 +190,13 @@ public:
     void laneButton (int lane, int which);
     void holdHistory (int64_t from, int64_t to);
     void showHint (const juce::String& s) { hint = s; repaint(); }
-    void showTab (int t);                        // 0 = macros, 1 = kit
+    void showTab (int t);                        // 0 = macros, 1 = kit, 2 = start here, 3 = perform
     bool isStandalone() const;
     static void noKeyboardFocus (juce::Component&);
     std::function<void (float)> onSize;          // set by the editor window: resize to this scale
-    int contentHeight() const { return tab == 0 ? macrosH : kitH; }
-    static constexpr int macrosH = 664, kitH = 870;
+    int contentHeight() const { return tab == 1 ? kitH : tab == 3 ? performH : macrosH; }
+    void updateStepButtons();
+    static constexpr int macrosH = 664, kitH = 910, performH = 526 + PerformPanel::kHeight + 14;
     static constexpr float kSizes[] = { 0.6f, 0.75f, 0.9f, 1.0f, 1.25f };
     static constexpr int kitRowH = 32;
 
@@ -201,7 +209,11 @@ private:
         freezeB { "Freeze" }, shuffleB { "Shuffle" }, remixB { "Remix" }, randomB { "Random" }, fillB { "Fill" }, tempB { "Hold: temp" },
         releaseB { "Release" }, commitB { "Commit" }, synthB { "Synth kit" }, recB { "From recording" }, fitB { "Fit to role" }, loadB { "+ Load recording" };
     std::array<juce::TextButton, 3> flen;
-    juce::TextButton tabMacrosB { "MACROS" }, tabKitB { "KIT" };
+    juce::TextButton tabStartB { "START HERE" }, tabMacrosB { "MACROS" }, tabPerformB { "PERFORM" }, tabKitB { "KIT" }, undoB { "Undo" }, redoB { "Redo" };
+    std::array<juce::TextButton, 6> stepB;       // everything the step menu does, in view
+    StartPanel startTab; PerformPanel perform;
+    std::vector<std::unique_ptr<Encoder>> clubEnc; juce::ComboBox clubKey; juce::TextButton clubLevelB { "Level by the hit" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> clubKeyA;
     std::array<juce::TextButton, 5> sizeB;
     std::array<juce::TextButton, 17> rateB;
     int tab = 0;
@@ -222,7 +234,7 @@ private:
     struct Temp { bool on = false; float memory = 0, mutation = 0; } temp;
     int lastPreset = -1; std::array<std::vector<int>, nodal::numRoles> lastIds; bool lastRec = false;
 
-    juce::Rectangle<int> statusArea, tabArea, kitArea, dropArea, poolsArea, macroArea;
+    juce::Rectangle<int> statusArea, tabArea, kitArea, clubArea, dropArea, poolsArea, macroArea;
     void timerCallback() override;
     void buildPresetMenu();
     void rebuildChips();
@@ -243,7 +255,7 @@ public:
     void tick() { view.tick(); }
     void showTab (int t) { view.showTab (t); }
     void openSliceEditor (int role, int id) { view.openSliceEditor (role, id); }
-    static constexpr int designW = 1240, designH = 870;   // the Kit tab; the Macros tab is shorter
+    static constexpr int designW = 1240, designH = 910;   // the Kit tab; the Macros tab is shorter
     void applyScale (float scale);
 private:
     NodalProcessor& proc;

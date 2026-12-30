@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "selecta/ClubPass.h"
 
 using namespace nodal;
 using APVTS = juce::AudioProcessorValueTreeState;
@@ -8,8 +9,8 @@ using APVTS = juce::AudioProcessorValueTreeState;
 namespace
 {
 const char* kRoleKeys[] = { "kick", "snare", "hat", "rim", "bell", "shaker", "texture" };
-const int kMemLens[] = { 1, 2, 3, 4, 5, 7, 8 };
 const int kFreezeLens[] = { 1, 4, 16 };
+const char* kMacroIds[] = { "density", "complexity", "mutation", "memory", "variety", "dynamics", "feel", "ornament", "texture" };
 const chopper::SoundType kTemplate[] = { chopper::SoundType::LowHit, chopper::SoundType::MidHit, chopper::SoundType::HighHit, chopper::SoundType::Click,
                                          chopper::SoundType::TonalHit, chopper::SoundType::Shaker, chopper::SoundType::Texture };
 float val (const APVTS& s, const char* id) { return s.getRawParameterValue (id)->load(); }
@@ -59,6 +60,25 @@ APVTS::ParameterLayout NodalProcessor::createLayout()
         L.add (std::make_unique<AudioParameterFloat> (ParameterID { "gain_" + k, 1 }, n + " gain", NormalisableRange<float> (-24, 12, 0.1f), 0.f));
         b ("snap_" + k, n + " snap", false);
     }
+    // ---- 0.10: the shared modules. Every default leaves Nodal playing as it did. ----
+    auto shared = selecta::performanceControls ({});
+    std::erase_if (shared, [] (const selecta::ControlSpec& c) { return c.id == "pattern"; });   // Nodal's preset is its pattern
+    for (auto& c : shared)
+    {
+        if (c.id == "phraseLength") { c.def = 0; c.choices[0] = "Off (the preset's own timing)"; }
+        if (c.id == "changeAt") { c.def = 0; c.max = 1; c.choices = { "On the next bar", "On the next phrase" }; }   // Nodal works a bar at a time
+        if (c.id == "morph") c.name = "Morph to snapshot";
+    }
+    selecta::host::addControls (L, shared);
+    StringArray slots; for (int i = 1; i <= 8; ++i) slots.add ("Snapshot " + String (i));
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "morphTo", 1 }, "Morph goes to", slots, 1));
+    for (int r = 0; r < numRoles; ++r) b (String ("mute_") + kRoleKeys[r], String (roleName ((Role) r)) + " mute", false);
+    b ("mute_tops", "Kick only", false);
+    f ("punch", "Punch", 0, 1, 0); f ("sub", "Sub under the kick", 0, 1, 0); f ("layer", "Synth layer", 0, 1, 0);
+    StringArray keys { "Off" }; for (int k = 0; k < 24; ++k) keys.add (String (selecta::keyName (k)));
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "clubKey", 1 }, "Tune to key", keys, 0));
+    b ("clubLevel", "Level by the hit", false);
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "duckSignal", 1 }, "Duck output", StringArray { "Key (for a sidechain input)", "Envelope (for modulation)" }, 0));
     return L;
 }
 
@@ -70,6 +90,14 @@ NodalProcessor::NodalProcessor()
     presetList = loadPresets (std::string (BinaryData::presets_json, (size_t) BinaryData::presets_jsonSize));
     player.presets = presetList;
     player.loadPresetNow (0);
+    player.beforeBar = [this] (int64_t bar) { if (sceneWaiting && bar >= sceneDue) { sceneWaiting = false; landScene (waitingScene, bar, true); } };
+    learn = std::make_unique<selecta::host::LearnBridge> (apvts, learnable());
+    for (auto* prm : getParameters())
+        if (auto* w = dynamic_cast<juce::AudioProcessorParameterWithID*> (prm))
+            if (! juce::StringArray { "play", "tempo", "freeze", "freezeLen", "snapshot", "morph", "hold", "latch" }.contains (w->paramID)) undoIds.add (w->paramID);
+    addListener (this);
+    setRoutes (defaultRoutes());
+    barHits.reserve (512); laneHits.reserve (128);
     player.onBarQueued = [this] (const PlayedBar& b)
     {
         const juce::SpinLock::ScopedLockType l (snapLock);
@@ -82,18 +110,22 @@ NodalProcessor::NodalProcessor()
 }
 NodalProcessor::~NodalProcessor()
 {
+    *alive = false;
     stopTimer();
+    removeListener (this);
+    if (clubThread) clubThread->stopThread (4000);
     if (analysisThread) analysisThread->stopThread (4000);
 }
 
 // Main output: the full mix. Plus one output per role (Kick, Snare, ...) for separate tracks in the DAW. The
-// Standalone has the main output only.
+// Standalone has the main output only. The last output is the duck signal, off until the DAW turns it on.
 juce::AudioProcessor::BusesProperties NodalProcessor::makeBuses()
 {
     BusesProperties b;
     b = b.withOutput ("Main", juce::AudioChannelSet::stereo(), true);
     if (juce::PluginHostType::getPluginLoadedAs() != wrapperType_Standalone)
         for (int r = 0; r < numRoles; ++r) b = b.withOutput (roleName ((Role) r), juce::AudioChannelSet::stereo(), true);
+    if (juce::PluginHostType::getPluginLoadedAs() != wrapperType_Standalone) b = b.withOutput ("Duck", juce::AudioChannelSet::stereo(), false);
     return b;
 }
 
@@ -112,8 +144,13 @@ bool NodalProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void NodalProcessor::prepareToPlay (double sr, int block)
 {
     sampleRate = sr;
-    player.prepare (sr, std::max (block, 512));
     for (auto& v : roleScratch) v.assign ((size_t) std::max (block, 512), 0.f);
+    // A new sample rate rebuilds the synth kit: keep each role's chosen order
+    std::array<std::vector<int>, numRoles> order;
+    if (prepared) for (int r = 0; r < numRoles; ++r) for (auto& x : player.synth[(size_t) r]) order[(size_t) r].push_back (x->id);
+    player.prepare (sr, std::max (block, 512));
+    for (int r = 0; r < numRoles; ++r) reorder (player.synth[(size_t) r], order[(size_t) r]);
+    midiOut.prepare (sr); duck.prepare (sr); duckBuf.assign ((size_t) std::max (block, 512), 0.f);
     synthStretch.fill (0);   // the timer rebuilds the synth kit on the message thread, with any edits
     prepared = true;
 }
@@ -127,29 +164,44 @@ void NodalProcessor::post (std::function<void (Player&)> fn)
 void NodalProcessor::applyParams()
 {
     auto& s = apvts;
-    Macros m;
-    m.density = val (s, "density"); m.complexity = val (s, "complexity"); m.mutation = val (s, "mutation"); m.memory = val (s, "memory");
-    if (std::abs (m.memory) < 0.08) m.memory = 0; // centre detent: locked
-    m.variety = val (s, "variety"); m.dynamics = val (s, "dynamics"); m.feel = val (s, "feel"); m.ornament = val (s, "ornament"); m.texture = val (s, "texture");
-    m.memLen = kMemLens[juce::jlimit (0, 6, (int) val (s, "memLen"))];
     auto& E = player.engine;
+    if (auto* sc = liveScenes.acquire(); sc != scenesNow) { scenesNow = sc; morphTo = -1; }
+
+    // Phrase Lock
+    const int phrase = juce::jlimit (0, 3, (int) val (s, "phraseLength")), landing = (int) val (s, "landing");
+    if (phrase != appliedPhrase || landing != appliedLanding) { appliedPhrase = phrase; appliedLanding = landing; player.setPhraseLock (phraseLock()); }
+
+    // Snapshots: choosing one asks for its scene. The one saved with a project is already in the knobs.
+    if (const int n = (int) val (s, "snapshot"); n != askedSnapshot)
+    {
+        const bool first = askedSnapshot < 0 || keepSnapshot.exchange (-1) == n;
+        askedSnapshot = n;
+        if (! first && n > 0 && scenesNow != nullptr && (*scenesNow)[(size_t) (n - 1)].filled) requestScene ((*scenesNow)[(size_t) (n - 1)]);
+    }
+    else keepSnapshot = -1;
+    if (const int t = (int) val (s, "morphTo"); t != morphTo) { morphTo = t; updateMorphTarget(); }
+    player.morph = val (s, "morph") / 100.f;
+
+    const Scene scene = syncDone.load() == syncAsked.load() ? readScene (E.salt) : follow (held, atLanding, readScene (E.salt));
+    const Macros m = macrosOf (scene);
     const bool statesChange = m.mutation != applied.mutation || m.memory != applied.memory || m.memLen != applied.memLen;
     if (m.density != applied.density || m.complexity != applied.complexity || m.variety != applied.variety || m.dynamics != applied.dynamics
         || m.feel != applied.feel || m.ornament != applied.ornament || m.texture != applied.texture || statesChange)
     { E.macros = m; applied = m; player.invalidateFuture (statesChange); }
 
-    const int seed = (int) val (s, "seed");
-    if (seed != appliedSeed) { appliedSeed = seed; E.seed = seed; E.truncateStates (0); player.invalidateFuture (false); }
+    if (scene.seed != appliedSeed) { appliedSeed = scene.seed; E.seed = scene.seed; E.truncateStates (0); player.invalidateFuture (false); }
 
-    const int preset = (int) val (s, "preset");
-    if (preset != appliedPreset)
+    if (scene.preset != appliedPreset)
     {
-        appliedPreset = preset;
-        if (wasPlayingFlag) player.queuePreset (preset); else player.loadPresetNow (preset);
+        appliedPreset = scene.preset;
+        const bool keep = keepPreset.exchange (-1) == scene.preset;    // brings its own settings: no minimal start
+        if (wasPlayingFlag) player.queuePreset (scene.preset, keep ? INT64_MIN : changeBar(), keep); else player.loadPresetNow (scene.preset, keep);
         E.macros = applied;
-        presetLoadedFlag = preset;
+        presetResetWaiting = ! keep;
     }
-    if ((double) val (s, "swing") != E.swing && ! player.frozen()) { E.swing = val (s, "swing"); player.invalidateFuture (false); }
+    else if (keepPreset.load() == appliedPreset) keepPreset = -1;
+    if ((double) scene.swing != E.swing && ! player.frozen()) { E.swing = scene.swing; player.invalidateFuture (false); }
+    if (scene.mutes != appliedMutes) { appliedMutes = scene.mutes; player.setRoleMutes (scene.mutes); }
 
     const int fl = kFreezeLens[juce::jlimit (0, 2, (int) val (s, "freezeLen"))];
     if (fl != appliedFreezeLen) { appliedFreezeLen = fl; player.setFreezeLength (fl); }
@@ -166,7 +218,7 @@ void NodalProcessor::applyParams()
         const juce::String k = kRoleKeys[r];
         auto& S = player.sound[(size_t) r];
         S.tune = val (s, "tune_" + k); S.bend = val (s, "bend_" + k); S.drift = val (s, "drift_" + k); S.slopeMs = val (s, "slope_" + k);
-        S.relMs = val (s, "rel_" + k); S.gainDb = val (s, "gain_" + k); S.snap = val (s, "snap_" + k) > 0.5f;
+        S.relMs = val (s, "rel_" + k); S.gainDb = scene.gain[(size_t) r]; S.snap = val (s, "snap_" + k) > 0.5f;
     }
 }
 
@@ -183,10 +235,21 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             poolsDirty = true;
         }
     }
+    learn->process (midi);
     applyParams();
-    if (stepModsPending.load() && player.currentPreset() == restoredStepPreset && player.pendingPreset() < 0)
+    if (auto* in = liveIn.acquire(); in != nullptr && *in != liveSeen) liveSeen = liveWaiting = *in;
+    if (liveWaiting && player.currentPreset() == liveWaiting->preset && player.pendingPreset() < 0)
     {
-        player.stepMods = restoredStepMods; stepModsPending = false; poolsDirty = true;
+        const auto& v = *liveWaiting; const auto lanes = player.engine.lanes().size(); auto& E = player.engine;
+        player.stepMods = v.stepMods; player.stepMods.resize (lanes);
+        if (player.engineOrigin() != v.origin) { player.setOrigin (v.origin); E.reset(); }   // counts its bars from where it was brought in
+        player.mutes = v.mutes; player.mutes.resize (lanes); player.solos = v.solos; player.solos.resize (lanes);
+        const bool pattern = E.salt != v.salt || ! E.locks.empty() || ! E.overrides.empty() || ! E.forced.empty() || ! v.locks.empty() || ! v.overrides.empty() || ! v.forced.empty();
+        E.salt = v.salt; E.locks = v.locks; E.overrides = v.overrides; E.forced = v.forced;
+        for (auto it = E.locks.begin(); it != E.locks.end();) it = it->first >= (int) lanes ? E.locks.erase (it) : std::next (it);
+        std::erase_if (E.overrides, [&] (const Override& o) { return o.lane >= (int) lanes; });
+        if (pattern) { E.truncateStates (0); player.invalidateFuture (true); }
+        liveWaiting = nullptr; poolsDirty = true;
     }
 
     Player::Transport t;
@@ -212,6 +275,17 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         internalWasPlaying = play;
     }
     wasPlayingFlag = t.playing;
+    if (auto* r = liveRoutes.acquire()) midiOut.routes = *r;
+    const bool sendMidi = val (apvts, "midiOut") > 0.5f;
+    midiOut.internalSounds = val (apvts, "internal") > 0.5f;
+    for (int r = 0; r < numRoles; ++r) player.internalOn[(size_t) r] = midiOut.playsInternally (r);
+    const double tick = t.ppq * TPB; const int64_t tickNow = (int64_t) std::floor (tick + 1e-6);
+    {   // Hold to change, and Keep
+        const auto lock = phraseLock(); auto& H = player.holdChange;
+        const bool down = val (apvts, "hold") > 0.5f, keep = val (apvts, "latch") > 0.5f;
+        if (down != H.isHeld()) { if (down) H.press (tickNow, lock); else H.release (tickNow, lock); }
+        if (keep) { if (H.isHeld()) H.latch(); } else if (H.isLatched() && ! H.isHeld()) H.cancel();
+    }
     hostDriving.store (hostPlaying, std::memory_order_relaxed);
     lastBlockSize.store (n, std::memory_order_relaxed);
 
@@ -236,26 +310,55 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
             for (int c = 0; c < out.getNumChannels(); ++c) juce::FloatVectorOperations::copy (out.getWritePointer (c), player.separateOut[(size_t) r], n);
         }
 
-    // MIDI out: each hit as a note on channel 10 (General MIDI drums), lasting as long as the sound, up to 250 ms
+    // Duck output: made from the kicks themselves, muted ones included
+    for (int h = 0; h < player.numKicksOut; ++h) duck.trigger (player.kicksOut[(size_t) h].offset, player.kicksOut[(size_t) h].velocity * 127.f);
+    const int duckBus = numRoles + 1;
+    const bool duckOn = duckBus < getBusCount (false) && getBus (false, duckBus)->isEnabled() && getBus (false, duckBus)->getNumberOfChannels() > 0;
+    duck.settings.signal = val (apvts, "duckSignal") > 0.5f ? selecta::DuckSettings::Signal::Envelope : selecta::DuckSettings::Signal::Key;
+    if (duckOn && (int) duckBuf.size() < n) duckBuf.assign ((size_t) n, 0.f);
+    duck.render (duckOn ? duckBuf.data() : nullptr, nullptr, n);
+    if (duckOn) { auto out = getBusBuffer (buffer, false, duckBus); for (int c = 0; c < out.getNumChannels(); ++c) juce::FloatVectorOperations::copy (out.getWritePointer (c), duckBuf.data(), n); }
+
+    // MIDI out: each hit as a note on its role's route, lasting as long as the sound, up to 250 ms
     midi.clear();
-    for (int k = 0; k < numNoteOffs;)
-        if (noteOffs[(size_t) k].at < midiClock + n || ! t.playing)
-        {
-            midi.addEvent (juce::MidiMessage::noteOff (10, noteOffs[(size_t) k].note), (int) juce::jlimit<int64_t> (0, n - 1, noteOffs[(size_t) k].at - midiClock));
-            noteOffs[(size_t) k] = noteOffs[(size_t) --numNoteOffs];
-        }
-        else ++k;
+    const bool jumped = t.playing && (! capturePlaying || std::abs (t.ppq - expectedPpq) > 0.02);
+    if (! t.playing || jumped || (midiOut.enabled && ! sendMidi)) selecta::host::releaseMidi (midiOut, 0, midi);
+    midiOut.enabled = sendMidi;
+    if (jumped) { capture.startTake(); barHits.clear(); meterBar = selecta::floorDiv (tickNow, BAR); }
+    if (t.playing && selecta::floorDiv (tickNow, BAR) != meterBar)
+    {   // the bar that just ended, for the floor meter
+        const auto reading = selecta::measureFloor (barHits, sharedRoles(), meterBar * BAR);
+        const juce::SpinLock::ScopedTryLockType fl (snapLock);
+        if (fl.isLocked()) { const auto lock = phraseLock(); floor = { reading, lock.barInPhrase (meterBar * BAR), lock.on() ? lock.bars : 16, floor.serial + 1 }; }
+        std::erase_if (barHits, [&] (const selecta::Hit& h) { return h.tick < (meterBar + 1) * BAR; });
+        meterBar = selecta::floorDiv (tickNow, BAR);
+    }
+    laneHits.clear();
     for (int h = 0; h < player.numHitsOut; ++h)
     {
         const auto& hit = player.hitsOut[(size_t) h];
-        const int note = midiNoteFor ((int) hit.role);
-        for (int k = 0; k < numNoteOffs; ++k)   // the same note still held: end it first
-            if (noteOffs[(size_t) k].note == note) { midi.addEvent (juce::MidiMessage::noteOff (10, note), hit.offset); noteOffs[(size_t) k] = noteOffs[(size_t) --numNoteOffs]; break; }
-        midi.addEvent (juce::MidiMessage::noteOn (10, note, (juce::uint8) juce::jlimit (1, 127, (int) std::lround (hit.velocity * 127))), hit.offset);
-        const int64_t off = midiClock + hit.offset + std::max<int64_t> (1, (int64_t) (std::min (0.25, hit.seconds) * sampleRate));
-        if (numNoteOffs < (int) noteOffs.size()) noteOffs[(size_t) numNoteOffs++] = { note, off };
+        const double secs = std::min (0.25, hit.seconds);
+        laneHits.push_back ({ (int) hit.role, hit.offset, hit.velocity * 127.f, secs });
+        const int64_t bar = selecta::floorDiv (hit.tick, BAR) * BAR;
+        const selecta::Hit played { std::max (bar, (int64_t) std::llround ((double) hit.tick + hit.offTicks)), 0, (int) hit.role, hit.velocity * 127.f, std::max (1, (int) (secs * t.bpm / 60 * TPB)) };
+        capture.push (played);
+        if (barHits.size() < barHits.capacity()) { barHits.push_back (played); barHits.back().tick = hit.tick; }
     }
-    midiClock += n;
+    std::stable_sort (laneHits.begin(), laneHits.end(), [] (const auto& x, const auto& y) { return x.offset < y.offset; });
+    selecta::host::writeMidi (midiOut, laneHits, n, midi);
+    if (t.playing) capture.advance (tickNow - TPB / 4);           // a sixteenth behind, so a late hit still makes its bar
+    capturePlaying = t.playing; expectedPpq = t.ppq + n * t.bpm / 60 / sampleRate;
+
+    // A preset has landed: its minimal start goes to the knobs
+    if (presetResetWaiting && player.currentPreset() == appliedPreset && player.pendingPreset() < 0)
+    {
+        presetResetWaiting = false;
+        Scene k = syncDone.load() == syncAsked.load() ? readScene (player.engine.salt) : follow (held, atLanding, readScene (player.engine.salt));
+        const Macros m; k.preset = appliedPreset;
+        k.macros[0] = (float) m.density; k.macros[1] = (float) m.complexity; k.macros[4] = (float) m.variety; k.macros[7] = (float) m.ornament; k.macros[8] = (float) m.texture;
+        if (! player.frozen()) k.swing = (float) presetList[(size_t) appliedPreset].swing;
+        land (k);
+    }
 
     const juce::SpinLock::ScopedTryLockType l (snapLock);
     if (l.isLocked())
@@ -265,7 +368,11 @@ void NodalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         audioSnap.preset = player.currentPreset(); audioSnap.pending = player.pendingPreset();
         audioSnap.frozen = player.frozen(); audioSnap.waiting = player.queuedPresetWaiting();
         audioSnap.origin = player.engineOrigin(); audioSnap.every = player.engine.preset().every;
-        if (poolsDirty) { poolsDirty = false; fillPoolSnapshot(); }
+        audioSnap.toMutation = player.engine.barsToMutation ((int) (selecta::floorDiv (tickNow, BAR) - player.engineOrigin()));
+        audioSnap.sceneWaiting = sceneWaiting;
+        const int64_t due = sceneWaiting ? sceneDue : player.pendingPreset() >= 0 ? changeBar() : 0;
+        audioSnap.barsToChange = due > 0 ? (int) std::max<int64_t> (1, due - selecta::floorDiv (tickNow, BAR)) : 0;
+        if (poolsDirty || ! audioSnap.live || audioSnap.live->preset != player.currentPreset()) { poolsDirty = false; fillPoolSnapshot(); }
     }
     blocksProcessed.fetch_add (1, std::memory_order_relaxed);
 }
@@ -281,6 +388,12 @@ void NodalProcessor::fillPoolSnapshot()
     }
     audioSnap.useRec = player.useRec; audioSnap.recReady = ! player.rec[0].empty();
     audioSnap.mutes = player.mutes; audioSnap.solos = player.solos; audioSnap.stepMods = player.stepMods;
+    {
+        auto v = std::make_shared<LiveEdits>(); const auto& E = player.engine;
+        v->preset = player.currentPreset(); v->salt = E.salt; v->origin = player.engineOrigin(); v->stepMods = player.stepMods; v->mutes = player.mutes; v->solos = player.solos;
+        v->locks = E.locks; v->overrides = E.overrides; v->forced = E.forced;
+        audioSnap.live = std::move (v);
+    }
     audioSnap.locks.assign (player.engine.lanes().size(), false);
     for (auto& [i, lk] : player.engine.locks) if (i < (int) audioSnap.locks.size()) audioSnap.locks[(size_t) i] = true;
 }
@@ -303,6 +416,28 @@ void NodalProcessor::timerCallback()
         touchRecent (recFile, (double) session->getResult().totalSamples / std::max (1.0, session->getResult().sampleRate));
     }
 
+    liveScenes.collect(); liveRoutes.collect(); liveIn.collect();
+    if (const auto asked = syncAsked.load(); asked != syncDone.load())
+    {   // a scene landed: the knobs follow
+        Scene k; { const juce::SpinLock::ScopedLockType l (snapLock); k = held; }
+        auto set = [this] (const juce::String& id, float v) { auto* prm = apvts.getParameter (id); const float x = prm->convertTo0to1 (v); if (std::abs (prm->getValue() - x) > 1e-6f) prm->setValueNotifyingHost (x); };
+        set ("preset", (float) k.preset); set ("seed", (float) k.seed); set ("memLen", (float) k.memLen); set ("swing", k.swing);
+        for (int i = 0; i < 9; ++i) set (kMacroIds[i], k.macros[(size_t) i]);
+        for (int r = 0; r < numRoles; ++r) { set (juce::String ("gain_") + kRoleKeys[r], k.gain[(size_t) r]); set (juce::String ("mute_") + kRoleKeys[r], (float) ((k.mutes >> r) & 1)); }
+        set ("mute_tops", (float) ((k.mutes >> 7) & 1));
+        syncDone = asked;
+    }
+    // Undo: an edit is one step once it has settled
+    if (! history && blocksProcessed.load() > 0 && syncAsked == syncDone) history = std::make_unique<selecta::UndoHistory<EditState>> (captureEdit());
+    if (history && editAt != 0 && gesturesOpen == 0 && juce::Time::getMillisecondCounter() - editAt > 250)
+    {
+        editAt = 0; auto now = captureEdit();
+        const auto was = history->now();
+        if (now.values != was->values || now.live != was->live) history->commit (std::move (now), editName.toStdString());
+    }
+    if (const auto c = clubSettings(); ! (c == clubSeen)) { clubSeen = c; clubSeenAt = juce::Time::getMillisecondCounter(); }
+    else if (! (c == clubDone) && ! clubBusy() && juce::Time::getMillisecondCounter() - clubSeenAt > 120) startClubPass (c);
+
     // Is the host calling processBlock? Some hosts open the editor before audio starts, or not at all while
     // the audio engine is off. Then the editor still needs the kit to show, so fill it from here.
     const auto blocks = blocksProcessed.load (std::memory_order_relaxed);
@@ -311,16 +446,6 @@ void NodalProcessor::timerCallback()
     {
         const juce::SpinLock::ScopedLockType l (snapLock);
         fillPoolSnapshot(); poolsDirty = false;
-    }
-    // A preset was loaded on the audio thread: show its minimal start and its swing
-    const int p = presetLoadedFlag.exchange (-1);
-    if (p >= 0 && p < (int) presetList.size())
-    {
-        const Macros start;
-        auto set = [this] (const char* id, float v) { if (auto* prm = apvts.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
-        set ("density", (float) start.density); set ("complexity", (float) start.complexity); set ("ornament", (float) start.ornament);
-        set ("texture", (float) start.texture); set ("variety", (float) start.variety);
-        if (! val (apvts, "freeze")) set ("swing", (float) presetList[(size_t) p].swing);
     }
     if (freezeRefused.exchange (false)) if (auto* prm = apvts.getParameter ("freeze")) prm->setValueNotifyingHost (0.f);
 
@@ -335,14 +460,13 @@ void NodalProcessor::timerCallback()
             {
                 synthStretch[(size_t) r] = want;
                 auto fresh = makeSynthPool ((Role) r, sampleRate, want);
-                const double span = val (apvts, "span");
                 for (auto& sl : fresh)
                 {
                     sl->raw = std::make_shared<const std::vector<float>> (sl->data);
                     sl->baseNat = sl->nat;
                     const auto e = findEdit (false, r, sl->id);
                     if (! e.isDefault()) { sl->edit = e; bakeSlice (*sl, *sl->raw, sl->baseNat, (Role) r); }
-                    measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span);
+                    finish (*sl, r, false);
                 }
                 { const std::lock_guard<std::mutex> l (mtLock); mtSynth[(size_t) r] = fresh; }
                 post ([r, fresh] (Player& pl) mutable {
@@ -406,8 +530,9 @@ void NodalProcessor::loadRecording (const juce::File& file, juce::ValueTree save
                          + (known ? juce::String (" sounds, reloaded without analysing again") : " sounds found in " + juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000, 1) + " s")
                          + " · " + counts + ". Tone sounds are left out.");
             const double secs = (double) res.totalSamples / res.sampleRate;
-            juce::MessageManager::callAsync ([&o = o, ss = std::shared_ptr<chopper::ChopperSession> (std::move (s)), f = f, sel = selectKit, secs]() mutable {
-                o.session = ss; o.recFile = f;
+            juce::MessageManager::callAsync ([&o = o, alive = o.alive, ss = std::shared_ptr<chopper::ChopperSession> (std::move (s)), f = f, sel = selectKit, secs]() mutable {
+                if (! *alive) return;   // the plugin was closed meanwhile
+                o.session = ss; o.recSaved = {}; o.recFile = f;
                 if (sel) if (auto* prm = o.apvts.getParameter ("kitRec")) prm->setValueNotifyingHost (1.f);
                 o.touchRecent (f, secs);
             });
@@ -446,7 +571,6 @@ juce::String NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, co
     const auto& res = s.getResult();
     const double sr = reader->sampleRate;
     std::array<Pool, numRoles> pools;
-    const double span = val (apvts, "span");
     juce::AudioBuffer<float> buf;
     for (int r = 0; r < numRoles && r < (int) res.kit.size(); ++r)
     {
@@ -488,7 +612,7 @@ juce::String NodalProcessor::buildRecordingPools (chopper::ChopperSession& s, co
             bakeSlice (*sl, mono, sl->baseNat, (Role) r);
             sl->f0 = csl.features.pitchStrength >= 0.35f ? csl.features.pitchHz : 0;
             sl->name = (mmss ((double) start / sr) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
-            measureForFit (*sl, (Role) r); applySpan (*sl, (Role) r, span);
+            finish (*sl, r, true);
             pools[(size_t) r].push_back (sl);
         }
         reorder (pools[(size_t) r], savedRecOrder[(size_t) r]);
@@ -563,7 +687,7 @@ void NodalProcessor::setSliceEdit (const SliceEdit& e, bool audition)
     auto sl = std::make_shared<Slice> (*base);
     sl->edit = v.edit;
     bakeSlice (*sl, src, v.natSec, (Role) v.role);
-    measureForFit (*sl, (Role) v.role); applySpan (*sl, (Role) v.role, val (apvts, "span"));
+    finish (*sl, v.role, v.rec);
     if (v.rec) sl->name = (mmss (v.startSec()) + " · " + juce::String ((int) std::lround (sl->nat * 1000)) + " ms").toStdString();
     {
         const std::lock_guard<std::mutex> l (mtLock);
@@ -614,15 +738,22 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
     extra.setProperty ("uiTab", uiTab, nullptr);
     extra.setProperty ("recording", recFile.getFullPathName(), nullptr);
     extra.setProperty ("recBatch", recBatch, nullptr);
-    {   // step changes on the grid, for the preset they were made on
-        const auto ss = snapshot();
-        juce::ValueTree st ("steps"); st.setProperty ("preset", ss.preset, nullptr);
-        for (size_t i = 0; i < ss.stepMods.size(); ++i)
-        {
-            juce::String row; for (auto m : ss.stepMods[i]) row << (int) m;
-            st.setProperty (juce::Identifier ("l" + juce::String ((int) i)), row, nullptr);
-        }
-        extra.appendChild (st, nullptr);
+    if (const auto live = liveRestored && blocksProcessed.load() - liveRestoredAt < 2 ? liveRestored : snapshot().live) extra.appendChild (liveToTree (*live), nullptr);
+    {
+        juce::ValueTree bank ("Scenes");
+        for (int i = 0; i < 8; ++i)
+            if (const auto& k = sceneBank[(size_t) i]; k.filled)
+            {
+                juce::ValueTree t ("S"); t.setProperty ("slot", i, nullptr).setProperty ("preset", k.preset, nullptr).setProperty ("seed", k.seed, nullptr).setProperty ("salt", k.salt, nullptr)
+                    .setProperty ("memLen", k.memLen, nullptr).setProperty ("swing", k.swing, nullptr).setProperty ("mutes", (int) k.mutes, nullptr);
+                for (int j = 0; j < 9; ++j) t.setProperty (kMacroIds[j], k.macros[(size_t) j], nullptr);
+                for (int r = 0; r < numRoles; ++r) t.setProperty (juce::Identifier (juce::String ("gain_") + kRoleKeys[r]), k.gain[(size_t) r], nullptr);
+                bank.appendChild (t, nullptr);
+            }
+        extra.appendChild (bank, nullptr);
+        selecta::SelectaOut tmp; tmp.routes = routing;
+        extra.appendChild (selecta::host::toState (tmp, {}, {}, numRoles), nullptr);
+        extra.appendChild (learn->toState(), nullptr);
     }
     { const std::lock_guard<std::mutex> l (mtLock); extra.appendChild (editsToTree (sliceEdits, false), nullptr); }
     const auto snap = snapshot();
@@ -632,7 +763,8 @@ void NodalProcessor::getStateInformation (juce::MemoryBlock& dest)
         extra.setProperty (juce::Identifier ("order_" + roleKey (r)), ids.joinIntoString (","), nullptr);
     }
     extra.setProperty ("orderIsRec", snap.useRec, nullptr);
-    if (session) extra.addChild (session->toValueTree(), -1, nullptr);
+    if (recSaved.isValid()) extra.addChild (recSaved.createCopy(), -1, nullptr);   // not loaded yet, or its file is missing: keep it
+    else if (session) extra.addChild (session->toValueTree(), -1, nullptr);
     state.appendChild (extra, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
@@ -645,7 +777,29 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     auto extra = state.getChildWithName ("nodal");
     if (extra.isValid()) { uiScale = (float) extra.getProperty ("uiScale", uiScale); uiTab = (int) extra.getProperty ("uiTab", uiTab); recBatch = (int) extra.getProperty ("recBatch", 0); }
     if (extra.isValid()) state.removeChild (extra, nullptr);
+    {   // the project's own knobs win over the preset's minimal start
+        const auto prm = state.getChildWithProperty ("id", "preset");
+        const auto sn = state.getChildWithProperty ("id", "snapshot"); keepSnapshot = sn.isValid() ? (int) std::lround ((double) sn["value"]) : 0;
+        keepPreset = prm.isValid() ? (int) std::lround ((double) prm["value"]) : 0;
+    }
     apvts.replaceState (state);
+    history.reset(); editAt = 0;
+    sceneBank = {};
+    for (auto t : extra.getChildWithName ("Scenes"))
+        if (const int i = t["slot"]; i >= 0 && i < 8)
+        {
+            auto& k = sceneBank[(size_t) i]; k.filled = true; k.preset = juce::jlimit (0, (int) presetList.size() - 1, (int) t["preset"]); k.seed = t["seed"]; k.salt = t["salt"]; k.memLen = juce::jlimit (0, 6, (int) t["memLen"]);
+            k.swing = t["swing"]; k.mutes = (uint8_t) (int) t["mutes"];
+            for (int j = 0; j < 9; ++j) k.macros[(size_t) j] = t[kMacroIds[j]];
+            for (int r = 0; r < numRoles; ++r) k.gain[(size_t) r] = t[juce::Identifier (juce::String ("gain_") + kRoleKeys[r])];
+        }
+    liveScenes.publish (std::make_unique<Scenes> (sceneBank));
+    {
+        selecta::SelectaOut tmp; tmp.routes = defaultRoutes(); selecta::OutputMap o; selecta::MuteGroups g;
+        if (const auto rt = extra.getChildWithName ("Routing"); rt.isValid()) selecta::host::fromState (rt, tmp, o, g, numRoles);
+        setRoutes (tmp.routes);                                    // a 0.9 project keeps the notes it always sent
+        learn->fromState (extra.getChildWithName ("MidiLearn"));
+    }
     if (! extra.isValid()) return;
     {
         const std::lock_guard<std::mutex> l (mtLock);
@@ -655,15 +809,8 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     synthStretch.fill (0);   // rebuild the synth kit with the restored edits
     if (auto st = extra.getChildWithName ("steps"); st.isValid())
     {
-        std::vector<std::vector<uint8_t>> mods;
-        for (int i = 0; i < 32; ++i)
-        {
-            const auto row = st.getProperty (juce::Identifier ("l" + juce::String (i))).toString();
-            if (row.isEmpty() && i >= (int) mods.size() + 8) break;
-            std::vector<uint8_t> v; for (auto ch : row) v.push_back ((uint8_t) juce::jlimit (0, 3, (int) (ch - '0')));
-            mods.push_back (v);
-        }
-        restoredStepMods = mods; restoredStepPreset = st["preset"]; stepModsPending = true;
+        liveRestored = liveFromTree (st); liveRestoredAt = blocksProcessed.load();
+        liveIn.publish (std::make_unique<std::shared_ptr<const LiveEdits>> (liveRestored));
     }
     const bool orderIsRec = extra["orderIsRec"];
     for (int r = 0; r < numRoles; ++r)
@@ -674,7 +821,9 @@ void NodalProcessor::setStateInformation (const void* data, int size)
     }
     post ([o = savedSynthOrder] (Player& pl) { for (int r = 0; r < numRoles; ++r) reorder (pl.synth[(size_t) r], o[(size_t) r]); pl.spanChanged(); });
     const juce::File f (extra["recording"].toString());
-    if (f.existsAsFile()) loadRecording (f, extra.getChildWithName ("ChopperSession").createCopy(), false);   // the recording must stay where it is
+    session = nullptr; recFile = f; recSaved = f != juce::File() ? extra.getChildWithName ("ChopperSession").createCopy() : juce::ValueTree();
+    if (f.existsAsFile()) loadRecording (f, extra.getChildWithName ("ChopperSession").createCopy(), false);
+    else if (f != juce::File()) setStatus ("Can't find " + f.getFileName() + ". Put it back in " + f.getParentDirectory().getFullPathName() + " and reopen the project. It keeps your sample set and edits until then.");
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new NodalProcessor(); }

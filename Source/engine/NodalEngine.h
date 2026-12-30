@@ -4,6 +4,7 @@
 // the same however playback reaches it. tests/EngineEquivalence.cpp checks this port against the prototype.
 
 #include "Json.h"
+#include "selecta/PhraseLock.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -130,6 +131,10 @@ public:
     std::map<int, LockState> locks;
     std::vector<Override> overrides;
     std::vector<Forced> forced;
+    /** Phrase Lock (shared). Off by default, and then every bar is exactly the prototype's. On, mutations wait for the
+        phrase line (as many as would have happened along the way), and uneven lanes come back together there. */
+    selecta::PhraseLock lock { 0 };
+    int64_t songBar0 = 0;                // song bar where engine bar 0 sits, so phrases follow the song
 
     void load (const Preset& p);
     void reset();
@@ -138,6 +143,8 @@ public:
     double swingCap() const;
     double swingEff() const;
     double mutEff() const;
+    /** Bars until the pattern may next mutate, counting this one's remainder (1..). */
+    int barsToMutation (int bar) const { const int64_t n = lock.on() ? lock.bars : std::max (1, P.every), at = lock.on() ? bar + songBar0 : bar; return (int) (n - selecta::floorMod (at, n)); }
 
     const Preset& preset() const { return P; }
     const std::vector<Lane>& lanes() const { return L; }
@@ -158,6 +165,8 @@ private:
     std::string mutateLane (const Lane& l, LaneState& st, int b, int salt);
     std::pair<int64_t, int64_t> memKey (const Lane& l, int b, int64_t g) const;
     double ppAt (const Lane& l, const LaneState& st, const State& s, int pos) const;
+    /** Where a lane loops to at this step: its own running count, or its place in the locked phrase. */
+    int64_t lanePosition (const Lane& l, int b, int s, int64_t g, int len) const;
     int texFire (const Lane& l, int b);
     BarRender renderTry (int b, int tryN);
     int selectSlice (const Lane& l, double w, double v, int64_t g, int64_t kb, int64_t ks, int tryN) const;

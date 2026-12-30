@@ -5,6 +5,8 @@
 
 #include "Kit.h"
 #include "NodalEngine.h"
+#include "selecta/HostKit.h"
+#include "selecta/Perform.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -57,19 +59,47 @@ public:
     void setStepMod (int lane, int step, uint8_t mod);
     uint8_t stepMod (int lane, int step) const
     {
-        return lane >= 0 && lane < (int) stepMods.size() && step >= 0 && step < (int) stepMods[(size_t) lane].size() ? stepMods[(size_t) lane][(size_t) step] : stepNone;
+        return lane >= 0 && lane < (int) stepMods.size() && step >= 0 && step < (int) stepMods[(size_t) lane].size() ? stepMods[(size_t) lane][(size_t) step] : (uint8_t) stepNone;
     }
     // last slice each role played, for the kit rows' hit lights
     std::array<int, numRoles> lastHitId {};
     std::array<uint32_t, numRoles> hitSerial {};
     /** Sequencer hits started during the last process() call, for MIDI out (no allocation: fixed size). */
-    struct HitOut { Role role; int offset; float velocity; double seconds; };
+    struct HitOut { Role role; int offset; float velocity; double seconds; int64_t tick; double offTicks; }; // tick: place on the grid; offTicks: swing, feel and rolls
     std::array<HitOut, 128> hitsOut {};
     int numHitsOut = 0;
 
+    /** Kicks for the duck output, muted ones included. */
+    std::array<HitOut, 32> kicksOut {};
+    int numKicksOut = 0;
+    std::array<bool, numRoles> internalOn { true, true, true, true, true, true, true };  // off: MIDI only
+
+    // --- live performance (shared Perform layer). With nothing switched on, none of it touches a hit. ---
+    selecta::MuteGroups roleMutes;        // group r = role r, group 7 = everything but the kick
+    void setRoleMutes (uint8_t mask) { roleMutes.muted = mask; mutesDueAt = INT64_MAX; }
+    /** The mute buttons change exactly at this song bar (a snapshot landing), not before. */
+    void setRoleMutesAt (uint8_t mask, int64_t bar) { nextMutes = mask; mutesDueAt = bar * BAR; }
+    /** The B side of the morph: the same generator with another snapshot's preset, seed and macros. */
+    struct MorphTarget
+    {
+        bool on = false; int preset = 0, seed = 1234, salt = 0; Macros macros; double swing = 54; uint8_t muted = 0;
+        std::array<double, numRoles> gainDb {};
+    };
+    void setMorphTarget (const MorphTarget& t);
+    bool morphReady() const { return morphB.on; }
+    float morph = 0;                      // 0 = what the knobs say, 1 = the snapshot
+    selecta::HoldControl holdChange;      // held = all the way to B, back on the bar line
+    /** Called just before each bar is worked out, with its song bar: the place for a change that lands on it. */
+    std::function<void (int64_t)> beforeBar;
+
     // --- control (call at block start) ---
-    void loadPresetNow (int index);       // when stopped
-    void queuePreset (int index);         // takes effect at the next bar line
+    void loadPresetNow (int index, bool keepMacros = false);       // when stopped
+    void setPhraseLock (const selecta::PhraseLock& l) { engine.lock = engineB.lock = l; invalidateFuture (true); }
+    void setOrigin (int64_t bar) { eb0 = engine.songBar0 = engineB.songBar0 = bar; }
+    /** Takes effect at the next bar line, or at song bar `atBar` if that is later. keepMacros: a snapshot, undo or
+        reopened project brings its own settings, so the preset's minimal start is skipped. */
+    void queuePreset (int index, int64_t atBar = INT64_MIN, bool keepMacros = false);
+    void cancelPendingPreset() { pending = -1; }
     int currentPreset() const { return presetIndex; }
     int pendingPreset() const { return pending; }
     void setFreeze (bool on);
@@ -82,7 +112,7 @@ public:
     int nextEngineBar() const { return std::max (0, engineBarFor (nextBar)); }   // first bar not yet scheduled
     int64_t nextTransportBar() const { return nextBar; }
     /** After a macro/seed/lock change: bars from the next one re-render; `states` also replays evolving patterns. */
-    void invalidateFuture (bool states) { if (states) engine.truncateStates (nextEngineBar()); engine.invalidateFrom (nextEngineBar()); }
+    void invalidateFuture (bool states) { stale = true; for (auto* e : { &engine, &engineB }) { if (states) e->truncateStates (nextEngineBar()); e->invalidateFrom (nextEngineBar()); } }
     /** Hold chosen bars on loop (history strip). Empty releases. Uses the same mechanism as Freeze. */
     void hold (const std::vector<PlayedBar>& bars);
     bool holding() const { return holdOn; }
@@ -106,6 +136,9 @@ private:
     {
         double ppq = 0; int lane = 0; Role role = Role::Kick;
         SlicePtr slice; double rate = 1, bend = 0, bendSec = 0.07, vel = 0.8, gain = 1, startPos = 0, playLen = 0; bool texture = false;
+        int64_t tick = 0; double offTicks = 0; bool silent = false;
+        bool morphs = false; selecta::MorphHit mh; double gainStepDb = 0;   // from A's level to B's
+        int side = 0;   // a hit in both patterns is queued as each plays it (its slice, roll and timing): 1 = A's, up to halfway, 2 = B's, after
     };
     struct Voice
     {
@@ -122,8 +155,12 @@ private:
     struct Bus { RoleFilters filters; Comp comp; };
 
     double sr = 44100;
-    int presetIndex = 0, pending = -1;
-    int64_t eb0 = 0, nextBar = 0;
+    int presetIndex = 0, pending = -1; int64_t pendingAt = INT64_MIN; bool pendingKeep = false;
+    uint8_t nextMutes = 0; int64_t mutesDueAt = INT64_MAX;
+    Engine engineB; MorphTarget morphB; selecta::MorphPlan plan; std::vector<selecta::Hit> hitsA, hitsB;
+    std::shared_ptr<const std::vector<Lane>> laneSnapB;
+    selecta::KickGate kickGate; std::array<bool, 2> kickFromB {}; int64_t lastGateBar = INT64_MIN;
+    int64_t eb0 = 0, nextBar = 0; bool stale = false;   // stale: bars already worked out were made with older settings
     double expectedPpq = -1;
     bool wasPlaying = false;
     std::vector<Item> queue;
@@ -140,7 +177,9 @@ private:
     std::vector<PlayedBar> freezePool, freezeBars;
     double freezeBpm = 124;
 
-    void applyPresetLoad (int index, int64_t atBar);
+    void applyPresetLoad (int index, int64_t atBar, bool keepMacros = false);
+    struct Side { const std::vector<Lane>* lanes; const std::vector<Event>* events; const std::vector<selecta::MorphHit>* morph; const std::vector<char>* skip; bool isB; };
+    void queueEvents (const PlayedBar& pb, const Side& side, int64_t tb, double bpm);
     void cutFreeze();
     void queueBar (int64_t tb, double bpm);
     void startVoice (const Item& it, int offset);

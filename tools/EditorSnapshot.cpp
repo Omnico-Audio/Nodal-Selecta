@@ -46,6 +46,8 @@ int main (int argc, char** argv)
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     auto* e = dynamic_cast<NodalEditor*> (ed.get());
     if (mode == "rec" || mode == "kit" || mode == "refresh" || mode == "edit" || mode == "editsyn") e->showTab (1);
+    if (mode == "start") e->showTab (2);
+    if (mode == "perform") { p.storeScene (0); p.storeScene (1); set ("morph", 40); for (int i = 0; i < 700; ++i) { p.processBlock (buf, midi); if (i % 20 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (2); } e->showTab (3); juce::MessageManager::getInstance()->runDispatchLoopUntil (150); }
     if (mode == "edit" || mode == "editsyn")
     {   // open the kick's main slice and give it an envelope and a filter
         e->tick();

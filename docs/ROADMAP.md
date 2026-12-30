@@ -11,7 +11,7 @@
 **Still to do in Phase 0**
 
 - [ ] Listen through every preset and tune the rulebook defaults marked [D] in the spec
-- [ ] Snapshots with morph between them
+- [x] Snapshots with morph between them (0.10)
 - [ ] Verify the cáscara and partido-alto grids and the citations flagged in the research reports
 
 ## Phase 1: JUCE plugin (VST3, Apple Silicon first) — first build
@@ -29,9 +29,10 @@
 **Still to do in Phase 1**
 
 - [ ] Listen-through in a DAW (Ableton, Logic, Bitwig) and compare with the prototype by ear
-- [ ] Save captured bars, commits, locks and overrides with the session (they are live-only for now)
+- [x] Save commits, locks, mutes, solos, Shuffle and Remix with the session (0.10)
+- [ ] Keep the recording's audio in the project
 - [ ] Notarised, signed macOS build
-- [ ] AU format
+- [x] AU, CLAP and Intel Mac builds (0.10; not yet tried in Logic)
 
 ## Later
 

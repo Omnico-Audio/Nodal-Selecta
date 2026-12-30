@@ -98,7 +98,7 @@ void bakeSlice (Slice& out, const std::vector<float>& src, double natSec, Role r
     out.nat = std::min ((double) natN, (double) out.data.size()) / sr;
     out.delay = onsetDelaySeconds (out.data, sr);
     out.trimGain = std::pow (10.0, e.trimDb / 20);
-    out.measured = false;
+    out.measured = false; out.dry = nullptr;
 }
 
 void RoleFilters::prepare (Role r, double sr)
@@ -131,6 +131,7 @@ void applySpan (Slice& s, Role r, double span)
     for (int k = 0; k < 6; ++k) target += s.bandShare[(size_t) k] * (-14.0 + chopper::LevelMatcher::bandOffsetDb (k, (float) span));
     target += roleChain (r).trimDb;
     double g = target - s.bodyRmsDb;
+    if (s.clubLevel && s.loudDb > -90) { target = clubTargetDb (r, span) + roleChain (r).trimDb; g = target - s.loudDb; }
     s.ceilingLimited = s.peakDb + g > -1.0;
     if (s.ceilingLimited) g = -1.0 - s.peakDb;
     s.fitTargetDb = target; s.fitGain = std::pow (10.0, g / 20); s.fitPeakOutDb = s.peakDb + g;

@@ -1,0 +1,3 @@
+tests/reference/notes_0_9.txt text eol=lf
+tests/reference/*.bin binary
+tests/reference/project_0_9_notes.txt text eol=lf

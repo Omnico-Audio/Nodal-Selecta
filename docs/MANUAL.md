@@ -1,6 +1,6 @@
 # Nodal Selecta — User Manual
 
-*For version 0.9. Nodal Selecta is a VST3 drum sequencer (and Standalone app) for Mac and Windows by Omnico Audio.*
+*For version 0.10. Nodal Selecta is a drum sequencer plugin (VST3, Audio Unit, CLAP and a Standalone app) for Mac and Windows by Omnico Audio.*
 
 Nodal Selecta plays minimal, evolving percussion. You don't place notes: you choose a preset, shape it with a handful of macros, and Nodal keeps generating variations around it, bar after bar. It plays its own synth drum kit, or a kit sliced automatically from any long recording you drop in. Percussion only: no bass, no melody.
 
@@ -21,38 +21,39 @@ Nodal Selecta plays minimal, evolving percussion. You don't place notes: you cho
 11. [Recordings](#11-recordings)
 12. [The sample editor](#12-the-sample-editor)
 13. [Fit to role](#13-fit-to-role)
-14. [Outputs: main, separate and MIDI](#14-outputs-main-separate-and-midi)
-15. [Window size and tabs](#15-window-size-and-tabs)
-16. [What is saved, and where](#16-what-is-saved-and-where)
-17. [Keyboard and mouse reference](#17-keyboard-and-mouse-reference)
-18. [Troubleshooting](#18-troubleshooting)
+14. [Outputs: main, separate, duck and MIDI](#14-outputs-main-separate-duck-and-midi)
+15. [Start here, Perform, Undo and Club Pass](#15-start-here-perform-undo-and-club-pass)
+16. [Window size and tabs](#16-window-size-and-tabs)
+17. [What is saved, and where](#17-what-is-saved-and-where)
+18. [Keyboard and mouse reference](#18-keyboard-and-mouse-reference)
+19. [Troubleshooting](#19-troubleshooting)
 
 ---
 
 ## 1. Installing
 
-Nodal Selecta runs on Apple Silicon Macs with macOS 12 or later, and on 64-bit Windows.
+Nodal Selecta runs on Apple Silicon and Intel Macs with macOS 12 or later, and on 64-bit Windows. It comes as a VST3, a CLAP, an Audio Unit (Mac, for Logic) and a Standalone.
 
 **Mac**
 
 1. Download the macOS zip for the version you want from the project's Releases page and unzip it.
-2. Copy `Nodal Selecta 0.9.vst3` to `~/Library/Audio/Plug-Ins/VST3/`. The Standalone `.app` can go anywhere.
+2. Copy `Nodal Selecta 0.10.vst3` to `~/Library/Audio/Plug-Ins/VST3/`. For Logic, copy `Nodal Selecta 0.10.component` to `~/Library/Audio/Plug-Ins/Components/`. For a DAW that loads CLAP, the `.clap` goes in `~/Library/Audio/Plug-Ins/CLAP/`. The Standalone `.app` can go anywhere.
 3. The download isn't signed by Apple yet, so macOS blocks it the first time. Run this once in Terminal:
    ```
-   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Nodal Selecta 0.9.vst3"
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Nodal Selecta 0.10.vst3"
    ```
-   Do the same for the `.app` (using wherever you put it).
+   Do the same for each of the others you installed, using wherever you put it.
 4. Rescan plugins in your DAW. Nodal appears as an instrument from Omnico Audio.
 
 **Windows**
 
 1. Download the Windows zip and unzip it.
-2. Copy the `Nodal Selecta 0.9.vst3` folder to `C:\Program Files\Common Files\VST3\`. The Standalone `.exe` can go anywhere.
+2. Copy the `Nodal Selecta 0.10.vst3` folder to `C:\Program Files\Common Files\VST3\`. The Standalone `.exe` can go anywhere.
 3. Rescan plugins in your DAW. The download isn't signed yet, so Windows may warn the first time you open the Standalone: choose More info, then Run anyway.
 
-Each version has its own name and ID (Nodal Selecta 0.8, 0.9, ...), so versions install side by side and old projects keep the version they were made with.
+Each version has its own name and ID (Nodal Selecta 0.9, 0.10, ...), so versions install side by side and old projects keep the version they were made with.
 
-Nodal is a VST3. Logic Pro, which only loads Audio Units, can't use it.
+You only need one format per DAW.
 
 ---
 
@@ -65,7 +66,7 @@ From top to bottom:
 - **Status line.** The bar number, bars until the next mutation, how syncopated the bar is, the number of hits, Frozen, the next preset, and what just changed. When stopped, it also shows the host, sample rate and block size.
 - **Grid.** One row per lane, 16 steps per bar, with the playhead.
 - **History.** The last 32 bars, with **[Release]** and **[Commit]**.
-- **Tabs: MACROS | KIT**, and **SIZE**.
+- **Tabs: START HERE | MACROS | PERFORM | KIT**, **[Undo]** and **[Redo]**, and **SIZE**.
 
 Hover over most controls for a description.
 
@@ -299,7 +300,7 @@ The list and every analysis are kept on your Mac, outside the project (in `~/Lib
 
 ### Keep the recording where it is
 
-The project remembers where the recording is. If you move or rename the file, Nodal can't reload it: put it back, or load it again.
+The project remembers where the recording is, not its audio. If you move or rename the file, Nodal can't reload it and says so on the Kit tab. Put it back and reopen the project. Your sample set and edits stay in the project until then, even if you save it.
 
 ---
 
@@ -364,7 +365,7 @@ GAIN on each role is applied on top.
 
 ---
 
-## 14. Outputs: main, separate and MIDI
+## 14. Outputs: main, separate, duck and MIDI
 
 ### Main output
 
@@ -378,9 +379,13 @@ In Ableton: create an audio track per role, set **Audio From** to the Nodal trac
 
 The Standalone has the main output only.
 
+### Duck output
+
+The last output, **Duck**, starts off. Turn it on in your DAW and send it to the sidechain input of a compressor on your bass. It pulses with every kick, even when the kick is muted. **DUCK OUTPUT** on the Perform tab chooses between a short key signal, for a sidechain, and an envelope, for DAWs that can modulate from audio.
+
 ### MIDI out
 
-Every hit is also sent as a MIDI note on **channel 10**, with the hit's velocity, using the General MIDI drum layout:
+Every hit is also sent as a MIDI note with the hit's velocity. Unless you change it, everything is on **channel 10** with these notes:
 
 | Role | Note |
 | --- | --- |
@@ -394,27 +399,77 @@ Every hit is also sent as a MIDI note on **channel 10**, with the hit's velocity
 
 Record it on another MIDI track (in Ableton, set the MIDI track's **MIDI From** to the Nodal track and arm it), or use it to play other instruments.
 
+On the Perform tab, each role has its own note, channel and velocity, and switches for its MIDI and its sound. **Set for...** fills in the notes for a drum machine; nothing changes until you pick one. **[Internal sounds]** off makes Nodal a sequencer only.
+
+**DRAG MIDI** drops the last 1, 4, 8 or 16 bars onto a MIDI track exactly as you heard them, swing and feel included. It writes at the DAW's tempo whatever Rate is set to.
+
 ---
 
-## 15. Window size and tabs
+## 15. Start here, Perform, Undo and Club Pass
 
-- **MACROS | KIT** switch the lower half. The window is shorter on the Macros tab.
+Everything in this section starts off or empty. Until you use it, Nodal plays as it always has.
+
+### Start here
+
+Eight presets that groove straight away, because they open with Density already up. The preset menu still opens every preset bare, at Density 0.
+
+### Undo
+
+**[Undo]** and **[Redo]** cover knobs, presets, seed, step changes, locks, mutes, solos, Shuffle, Remix and Commit. Hover to see what will be undone.
+
+### Snapshots
+
+Turn on **[Store]** and click a number to save the preset, seed, macros, swing, role mutes and role levels. Click the number later to bring it all back. **CHANGES HAPPEN** decides whether snapshots and presets arrive on the next bar or the next phrase. Step changes, locks and commits are not part of a snapshot.
+
+### Morph and Hold
+
+**MORPH TO** picks a snapshot, and the slider moves towards it from what the knobs say now. The quietest hits leave first, and the kick changes hands only on a bar line. **[Hold to change]** goes all the way for as long as you hold it and returns on the next bar. **[Keep the change]** while holding makes it stay.
+
+### Phrase length
+
+Off by default, so each preset mutates in its own time. At 8, 16 or 32 bars, mutations wait for the phrase line, and lanes of uneven length start together there. **UNEVEN LOOPS** decides what such a lane does at the end of the phrase. Lanes driven by cellular automata keep changing every bar, because that is how they work.
+
+### Mutes and controllers
+
+**MUTE** silences a whole role at once, straight away, and stays on when the preset changes. **[Kick only]** mutes the rest. **[Learn a control]** binds a knob, fader or pad on your controller to any macro, mute, level or the morph.
+
+### Floor meter
+
+Reads each bar that played: how clearly it marks the beat, how syncopated it is, and how busy the hats are. It only reports. It never changes the pattern.
+
+### Club Pass (Kit tab)
+
+- **PUNCH** sharpens the attack of every sound but Texture.
+- **SUB UNDER KICK** adds a short sine under the kick.
+- **SYNTH LAYER** puts Nodal's own kick and snare under the ones from your recording.
+- **KEY** tunes the kick and toms to the nearest note of a key. Sounds with no clear pitch are left alone, which includes some of the synth kicks, because their pitch falls quickly.
+- **[Level by the hit]** sets levels by each sound's loudest moment. It needs Fit to role on.
+
+### Automation and bouncing
+
+Macros are read once a bar, just before it starts, so move them a little ahead of the bar line. Role mutes, Morph and Hold act on every hit.
+
+---
+
+## 16. Window size and tabs
+
+- **START HERE | MACROS | PERFORM | KIT** switch the lower half. The window changes height with the tab.
 - **SIZE** sets 60%, 75%, 90%, 100% or 125%, or drag the bottom-right corner. The first time Nodal opens, it sizes itself to at most 80% of your screen's height.
 - Size and tab are saved with the project.
 
 ---
 
-## 16. What is saved, and where
+## 17. What is saved, and where
 
-**In your project:** every parameter (preset, seed, macros, rate, kit settings, Fit, SPAN, Freeze length), the recording's location and its analysis, the sample set, slice order, slice edits, grid step changes, window size and tab.
+**In your project:** every parameter (preset, seed, macros, rate, kit settings, Fit, SPAN, Freeze length), the recording's location and its analysis, the sample set, slice order, slice edits, grid step changes, lane locks, mutes and solos, commits, Shuffle and Remix, the 8 snapshots, MIDI notes, learned controls, window size and tab.
 
 **On your Mac, outside the project** (`~/Library/Application Support/Omnico Audio/Nodal Selecta`): the Recent list (each recording with its sample set and edits) and a cache of analyses (the newest 24), so loading a recording again is instant.
 
-**Not saved yet:** history holds, commits, lane locks, mutes and solos last only while the plugin is open.
+**Not saved:** the audio of your recording, and which history bars you were holding.
 
 ---
 
-## 17. Keyboard and mouse reference
+## 18. Keyboard and mouse reference
 
 **Keyboard (Standalone only; in a DAW every key goes to the DAW):**
 
@@ -434,7 +489,8 @@ Record it on another MIDI track (in Ableton, set the MIDI track's **MIDI From** 
 | Grid lane | Drag | Release |
 | Grid lane | Scroll | Bend |
 | Grid lane | Double-click | Natural release |
-| Grid step | Right-click | Step menu (mute, ghost, delete) |
+| Grid step | Click | Show its buttons under the grid (mute, ghost, delete, clear) |
+| Grid step | Right-click | The same as a menu |
 | History bar | Click / Shift-click | Hold one bar / a run |
 | Slice number | Click | Hear it |
 | Slice number | Right-click | Make it the main sample |
@@ -445,9 +501,9 @@ Record it on another MIDI track (in Ableton, set the MIDI track's **MIDI From** 
 
 ---
 
-## 18. Troubleshooting
+## 19. Troubleshooting
 
-**The plugin doesn't appear in my DAW.** Check it's in `~/Library/Audio/Plug-Ins/VST3/`, run the `xattr` command from section 1, then do a full rescan (in Ableton, hold Option and click Rescan). In Ableton, also turn on "Use VST3 Plug-in System Folders". Logic Pro can't load VST3.
+**The plugin doesn't appear in my DAW.** Check it's in `~/Library/Audio/Plug-Ins/VST3/`, run the `xattr` command from section 1, then do a full rescan (in Ableton, hold Option and click Rescan). In Ableton, also turn on "Use VST3 Plug-in System Folders". Logic Pro needs the `.component`, in `~/Library/Audio/Plug-Ins/Components/`.
 
 **No sound.** In a DAW, Nodal plays only while the DAW's transport runs. If the status line says "Waiting for audio from the host", the DAW isn't running the plugin: check its audio engine is on and the track is active. The status line also shows the host, sample rate, block size and how many audio blocks have arrived, which helps track down host problems.
 
@@ -457,4 +513,4 @@ Record it on another MIDI track (in Ableton, set the MIDI track's **MIDI From** 
 
 **A role's alternatives all sound the same.** The recording has few sounds of that kind (the status line shows the counts). Try **[Refresh sample set]**, edit a slice's start in the sample editor, or use a recording with more of that kind of sound.
 
-**The same project plays differently.** Check the seed, preset and macros match (section 5). History holds, commits, locks, mutes and solos aren't saved yet.
+**The same project plays differently.** Check the seed, preset and macros match (section 5). In 0.9, reopening a project reset Density, Complexity, Ornament, Texture, Variety and Swing; 0.10 keeps them.

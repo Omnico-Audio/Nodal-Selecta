@@ -2,15 +2,21 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Player.h"
+#include "Club.h"
+#include "selecta/FirstSession.h"
+#include "selecta/FloorMeter.h"
+#include "selecta/LiveState.h"
+#include "selecta_juce/HostKit.h"
 #include "juce/ChopperSession.h"
 #include <functional>
 #include <mutex>
 #include <map>
+#include <set>
 
 /** Nodal Selecta: the stochastic minimal drum sequencer as a plugin.
     The Player runs on the audio thread. The editor never touches it directly: it sends commands, which run
     at the start of the next block, and reads scheduled bars from a small snapshot ring. */
-class NodalProcessor : public juce::AudioProcessor, private juce::Timer
+class NodalProcessor : public juce::AudioProcessor, private juce::Timer, private juce::AudioProcessorListener
 {
 public:
     NodalProcessor();
@@ -25,7 +31,7 @@ public:
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return JucePlugin_Name; }
     float uiScale = 0.f;   // editor window scale, saved with the session (0 = fit the screen)
-    int uiTab = 0;         // editor tab: 0 macros, 1 kit
+    int uiTab = 0;         // editor tab: 0 macros, 1 kit, 2 start here, 3 perform
     bool audioRunning() const { return audioSeenTicks < 20; }
     bool hostIsDriving() const { return hostDriving.load (std::memory_order_relaxed); }   // a playing DAW is driving Nodal
     static juce::StringArray rateNames();                           // "9/1" ... "1/1" ... "1/9"
@@ -40,7 +46,7 @@ public:
     juce::String audioInfo() const;                                 // host, sample rate, block size, blocks so far
     bool acceptsMidi() const override { return true; }   // instruments need a MIDI input for Live and others to list them; notes are ignored for now
     bool producesMidi() const override { return true; }    // every hit also goes out as a MIDI note (GM drum map), to record or drive other instruments
-    static int midiNoteFor (int role);
+    static int midiNoteFor (int role);                              // the note each role has always sent; now the default route
     double getTailLengthSeconds() const override { return 3.0; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -59,6 +65,68 @@ public:
     /** Runs `fn` on the audio thread at the start of the next block (or right away if audio isn't running). */
     void post (std::function<void (nodal::Player&)> fn);
 
+    // ---- a scene: everything one of the 8 snapshots brings back ----
+    struct Scene
+    {
+        bool filled = false;
+        int preset = 0, seed = 1234, salt = 0, memLen = 3;
+        std::array<float, 9> macros {};                            // in the order of kMacroIds
+        float swing = 54;
+        uint8_t mutes = 0;                                         // roles 0-6, and 7 = all but the kick
+        std::array<float, nodal::numRoles> gain {};
+    };
+    using Scenes = std::array<Scene, 8>;
+    void storeScene (int slot);
+    const Scenes& scenes() const { return sceneBank; }
+    /** Brings a scene in as a snapshot would: at the next bar or phrase while playing, at once when stopped. */
+    void playScene (const Scene&);
+    juce::String morphTargetText() const;                          // what the morph and Hold go to, or how to set it up
+
+    // ---- changes made while playing that aren't parameters. Saved with the project, and undoable. ----
+    struct LiveEdits
+    {
+        int preset = 0, salt = 0; int64_t origin = 0;
+        std::vector<std::vector<uint8_t>> stepMods;
+        std::vector<bool> mutes, solos;
+        std::map<int, nodal::LockState> locks;
+        std::vector<nodal::Override> overrides;                    // Commit
+        std::vector<nodal::Forced> forced;                         // Remix
+    };
+
+    // ---- undo (message thread) ----
+    struct EditState { std::vector<float> values; std::shared_ptr<const LiveEdits> live; };
+    void markEdit (const juce::String& what);                      // call after a change that isn't a parameter gesture
+    void undo();
+    void redo();
+    juce::String undoText() const { return history ? juce::String (history->undoText()) : juce::String(); }
+    juce::String redoText() const { return history ? juce::String (history->redoText()) : juce::String(); }
+    bool canUndo() const { return history && history->canUndo(); }
+    bool canRedo() const { return history && history->canRedo(); }
+
+    // ---- MIDI: routes per role, drag-out, controller learn ----
+    using Routes = std::array<selecta::LaneRoute, selecta::kMaxLanes>;
+    static Routes defaultRoutes();                                 // the notes Nodal has always sent
+    static const std::array<selecta::Role, nodal::numRoles>& sharedRoles();
+    const Routes& routes() const { return routing; }
+    void setRoutes (const Routes&);
+    juce::File makeClip (int bars);                                // the last bars as played, as a MIDI file (invalid if nothing played)
+    std::unique_ptr<selecta::host::LearnBridge> learn;
+    static juce::StringArray learnable();
+
+    // ---- floor meter ----
+    struct FloorBar { selecta::FloorReading reading; int bar = 0, bars = 16; uint32_t serial = 0; };
+    FloorBar floorBar() const { const juce::SpinLock::ScopedLockType l (snapLock); return floor; }
+
+    // ---- start here ----
+    struct StartPick { selecta::PresetFacts facts; float density = 0; };
+    const std::vector<StartPick>& startPicks();                    // each preset at the lowest density where it already grooves
+    void startWith (int preset);
+
+    // ---- club pass ----
+    nodal::Club clubSettings() const;
+    juce::String clubStatus() const { const std::lock_guard<std::mutex> l (statusLock); return clubText; }
+    bool clubBusy() const { return clubThread != nullptr && clubThread->isThreadRunning(); }
+
     struct Snapshot
     {
         std::vector<nodal::PlayedBar> bars;       // recent scheduled bars, oldest first
@@ -72,6 +140,8 @@ public:
         std::vector<bool> mutes, solos, locks;
         std::array<int, nodal::numRoles> hitId {}; std::array<uint32_t, nodal::numRoles> hitSerial {};
         std::vector<std::vector<uint8_t>> stepMods;
+        std::shared_ptr<const LiveEdits> live;
+        int toMutation = 1; bool sceneWaiting = false; int barsToChange = 0;
     };
     Snapshot snapshot();
 
@@ -118,10 +188,52 @@ private:
     juce::SpinLock snapLock;
     std::deque<nodal::PlayedBar> recent, recentFrozen;   // played bars, and the latest repeats of a freeze or hold
     void fillPoolSnapshot();                                       // call with snapLock held
-    // step changes restored from a project wait here until the player has loaded that preset (audio thread reads)
-    std::vector<std::vector<uint8_t>> restoredStepMods; int restoredStepPreset = -1; std::atomic<bool> stepModsPending { false };
-    struct NoteOff { int note; int64_t at; };
-    std::array<NoteOff, 64> noteOffs {}; int numNoteOffs = 0; int64_t midiClock = 0; bool midiWasPlaying = false;
+    // Live edits from a project or an undo wait here until the player has loaded their preset
+    selecta::LiveState<std::shared_ptr<const LiveEdits>> liveIn;
+    std::shared_ptr<const LiveEdits> liveWaiting, liveSeen;        // audio thread
+    static juce::ValueTree liveToTree (const LiveEdits&);
+    static std::shared_ptr<const LiveEdits> liveFromTree (const juce::ValueTree&);
+
+    // Scenes. Landing happens on the audio thread, exactly on its bar, so a bounce repeats it. The knobs follow on the
+    // message thread; until they have, the audio thread plays from `held` instead of the parameters.
+    Scenes sceneBank; selecta::LiveState<Scenes> liveScenes; const Scenes* scenesNow = nullptr;
+    Scene readScene (int salt) const;
+    static nodal::Macros macrosOf (const Scene&);
+    void requestScene (const Scene&);
+    void landScene (const Scene&, int64_t bar, bool playing);
+    void updateMorphTarget();
+    Scene waitingScene, held; bool sceneWaiting = false; int64_t sceneDue = 0; int askedSnapshot = -1, morphTo = -1;
+    std::atomic<uint32_t> syncAsked { 0 }, syncDone { 0 };
+    Scene atLanding;                                               // what the parameters said then: one that moves since is the user or the DAW
+    static Scene follow (const Scene& held, const Scene& then, const Scene& now);
+    void land (const Scene&);
+    std::atomic<int> keepSnapshot { -1 };                          // a snapshot number restored with a project: already in the knobs
+    std::atomic<int> keepPreset { -1 };                            // a preset arriving with its own settings (project, undo)
+    bool presetResetWaiting = false;
+    int appliedMutes = 0, appliedPhrase = 0, appliedLanding = 0;
+    int64_t changeBar() const;                                     // where a preset or scene asked for now should land
+
+    // Undo
+    std::unique_ptr<selecta::UndoHistory<EditState>> history;
+    juce::StringArray undoIds; juce::String editName; juce::uint32 editAt = 0; int gesturesOpen = 0;
+    EditState captureEdit(); void adoptEdit (const EditState&);
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override;
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override;
+
+    // MIDI and duck
+    Routes routing = defaultRoutes(); selecta::LiveState<Routes> liveRoutes;
+    selecta::SelectaOut midiOut; std::vector<selecta::LaneHit> laneHits;
+    selecta::MidiCapture capture; double expectedPpq = 0; bool capturePlaying = false;
+    selecta::DuckSource duck; std::vector<float> duckBuf;
+    std::vector<selecta::Hit> barHits; int64_t meterBar = 0; FloorBar floor;
+    selecta::PhraseLock phraseLock() const;
+    std::vector<StartPick> picks;
+
+    // Club Pass runs on its own thread; a slice changed meanwhile keeps the newer version
+    std::unique_ptr<juce::Thread> clubThread; nodal::Club clubDone, clubSeen; juce::uint32 clubSeenAt = 0; juce::String clubText;
+    nodal::SlicePtr layerFor (int role); void finish (nodal::Slice&, int role, bool rec); void startClubPass (const nodal::Club&);
     int recBatch = 0;      // which sample set: 0 = the best 8, then fresh draws
     std::atomic<bool> hostDriving { false }; std::atomic<int> lastBlockSize { 0 };
     std::atomic<int64_t> blocksProcessed { 0 }; int64_t lastBlocksSeen = -1; int audioSeenTicks = 1000;
@@ -136,13 +248,14 @@ private:
     std::vector<float> scratch;
     std::array<std::vector<float>, nodal::numRoles> roleScratch;   // per-role outputs, sized in prepareToPlay
     static BusesProperties makeBuses();
-    std::atomic<int> presetLoadedFlag { -1 };                      // audio thread -> timer: reset the start macros
 
     // recording analysis
     juce::AudioFormatManager formats;
     std::unique_ptr<juce::Thread> analysisThread;
     std::shared_ptr<chopper::ChopperSession> session;
-    juce::File recFile;
+    juce::File recFile; juce::ValueTree recSaved;                  // recSaved: a project's analysis, kept until the recording has loaded
+    std::shared_ptr<const LiveEdits> liveRestored; int64_t liveRestoredAt = 0;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     mutable std::mutex statusLock;
     juce::String recStatus;
     std::atomic<float> recProgress { 0.f };

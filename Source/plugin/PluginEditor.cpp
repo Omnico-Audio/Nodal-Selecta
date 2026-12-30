@@ -62,10 +62,10 @@ void NodalLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b,
 void NodalLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bool down)
 {
     const bool chip = b.getProperties()["chip"], bare = chip || (bool) b.getProperties()["bare"], on = b.getToggleState();
-    juce::Colour c = on ? (chip ? juce::Colours::black : NCol::acc) : ((bool) b.getProperties()["hi"] ? NCol::ink : NCol::mute);
+    juce::Colour c = on ? (chip ? juce::Colours::black : NCol::acc) : ((bool) b.getProperties()["hi"] ? NCol::ink : NCol::ink2);
     if (over && ! on) c = NCol::ink;
     if (down) c = NCol::acc;
-    if (! b.isEnabled()) c = NCol::mute.withAlpha (0.4f);
+    if (! b.isEnabled()) c = NCol::mute.withAlpha (0.55f);
     g.setColour (c);
     g.setFont (NCol::font ((float) b.getProperties().getWithDefault ("size", 12.f)));
     const auto t = b.getButtonText();
@@ -192,18 +192,18 @@ void GridView::paint (juce::Graphics& g)
         g.drawText (roleName (L.role), 14, (int) y, 78, rowH, juce::Justification::centredLeft);
         const auto& ids = ed.snap.poolIds[(size_t) role]; const auto& names = ed.snap.poolNames[(size_t) role];
         g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
-        if (! ids.empty()) g.drawText ("s" + juce::String (ids[0]) + DOT + U8 (names[0].c_str()), 92, (int) y, 82, rowH, juce::Justification::centredLeft, true);
+        if (! ids.empty()) g.drawText ("s" + juce::String (ids[0]) + DOT + U8 (names[0].c_str()), 92, (int) y, 78, rowH, juce::Justification::centredLeft, true);
         const int spb = BAR / L.res;
-        g.drawText (juce::String (kResName (L.res)) + (L.len != spb ? U8 ("\xc2\xb7") + juce::String (L.len) : juce::String()), 176, (int) y, 44, rowH, juce::Justification::centredLeft);
-        static const char* btn[] = { "\xe2\x80\xb9", "\xe2\x80\xba", "L", "M", "S" };
+        g.drawText (juce::String (kResName (L.res)) + (L.len != spb ? U8 ("\xc2\xb7") + juce::String (L.len) : juce::String()), 172, (int) y, 44, rowH, juce::Justification::centredLeft);
+        static const char* btn[] = { "\xe2\x80\xb9", "\xe2\x80\xba", "Lock", "Mute", "Solo" };
         for (int k = 0; k < 5; ++k)
         {
             bool on = false;
             if (live && k == 2 && i < ed.snap.locks.size()) on = ed.snap.locks[i];
             if (live && k == 3 && i < ed.snap.mutes.size()) on = ed.snap.mutes[i];
             if (live && k == 4 && i < ed.snap.solos.size()) on = ed.snap.solos[i];
-            g.setColour (on ? NCol::acc : NCol::mute);
-            g.drawText (U8 (btn[k]), labelW - 82 + k * 16, (int) y, 14, rowH, juce::Justification::centred);
+            g.setColour (on ? NCol::acc : NCol::ink2);
+            g.drawText (U8 (btn[k]), laneButtonAt (k).translated (0, (int) y), juce::Justification::centred);
         }
         // steps
         const auto& lc = R.cells[i];
@@ -264,6 +264,11 @@ void GridView::paint (juce::Graphics& g)
         g.setColour (NCol::role ((int) lanes[(size_t) overlayLane].role)); g.drawRect (r, 1.f);
         g.setFont (NCol::font (12.f)); g.drawText (overlayText, r.reduced (8, 0), juce::Justification::centredRight);
     }
+    if (selLane >= 0 && selLane < (int) R.cells.size() && selStep < R.cells[(size_t) selLane].spb)
+    {
+        const float w = (float) tw / (float) R.cells[(size_t) selLane].spb;
+        g.setColour (NCol::acc.withAlpha (0.7f)); g.drawRect (juce::Rectangle<float> ((float) tx + (float) selStep * w + 1, (float) (rulerH + selLane * rowH + 3), w - 2, (float) rowH - 6), 1.f);
+    }
     if (ed.snap.playing)
     {
         g.setColour (NCol::acc);
@@ -278,17 +283,40 @@ juce::String GridView::getTooltip()
 {
     const auto m = getMouseXYRelative();
     if (m.y < rulerH) return {};
-    if (m.x >= labelW) return "Right-click a step to mute, ghost or delete it in every bar. Drag up or down to change this sound's release, scroll to bend it, double-click for the natural release.";
-    if (m.x >= labelW - 82)
+    if (m.x >= labelW) return "Click a step for its buttons below the grid, or right-click it: mute, ghost or delete it in every bar. Drag up or down to change this sound's release, scroll to bend it, double-click for the natural release.";
+    if (m.x >= labelW - buttonsW)
     {
         static const char* t[] = { "Previous slice as the main sample", "Next slice as the main sample", "Lock: this lane stops mutating and keeps its current pattern",
                                    "Mute this lane", "Solo this lane" };
-        const int k = (m.x - (labelW - 82)) / 16;
-        if (k >= 0 && k < 5) return t[k];
+        for (int k = 0; k < kLaneButtons; ++k) if (m.x >= laneButtonAt (k).getX() && m.x < laneButtonAt (k).getRight()) return t[k];
     }
     return {};
 }
 
+juce::Rectangle<int> GridView::laneButtonAt (int k)
+{
+    static constexpr int x[] { 0, 15, 30, 61, 92 }, w[] { 14, 14, 30, 30, 30 };
+    return { labelW - buttonsW + x[k], 0, w[k], rowH };
+}
+int GridView::stepModAt (int lane, int step) const
+{
+    return lane >= 0 && step >= 0 && lane < (int) ed.snap.stepMods.size() && step < (int) ed.snap.stepMods[(size_t) lane].size() ? ed.snap.stepMods[(size_t) lane][(size_t) step] : 0;
+}
+void GridView::selectStep (int lane, int step) { selLane = lane; selStep = step; ed.updateStepButtons(); repaint(); }
+void GridView::applyStep (int what)
+{
+    const int lane = selLane, step = selStep;
+    if (what <= 5 && lane < 0) return;
+    if (what >= 1 && what <= 4)
+    {
+        const uint8_t mod = (uint8_t) (what == 4 || stepModAt (lane, step) == what ? 0 : what);
+        ed.proc.post ([lane, step, mod] (nodal::Player& pl) { pl.setStepMod (lane, step, mod); });
+    }
+    else if (what == 5) ed.proc.post ([lane] (nodal::Player& pl) { if (lane < (int) pl.stepMods.size()) pl.stepMods[(size_t) lane].clear(); });
+    else if (what == 6) ed.proc.post ([] (nodal::Player& pl) { for (auto& v : pl.stepMods) v.clear(); });
+    static const char* names[] = { "", "Mute step", "Ghost step", "Delete step", "Clear step", "Clear lane", "Clear all steps" };
+    ed.proc.markEdit (names[what]);
+}
 int GridView::laneAt (int y) const
 {
     if (y < rulerH || ! ed.heard || ! ed.heard->lanes) return -1;
@@ -348,7 +376,8 @@ void GridView::mouseDown (const juce::MouseEvent& e)
             if (! ed.heard || ! ed.heard->render || lane >= (int) ed.heard->render->cells.size()) return;
             const int spb = ed.heard->render->cells[(size_t) lane].spb;
             const int step = juce::jlimit (0, spb - 1, (int) ((e.x - labelW) / ((getWidth() - labelW) / (float) spb)));
-            const uint8_t cur = lane < (int) ed.snap.stepMods.size() && step < (int) ed.snap.stepMods[(size_t) lane].size() ? ed.snap.stepMods[(size_t) lane][(size_t) step] : 0;
+            const int cur = stepModAt (lane, step);
+            selectStep (lane, step);
             juce::PopupMenu m;
             m.addSectionHeader (juce::String (roleName ((nodal::Role) role)).toUpperCase() + DOT + "STEP " + juce::String (step + 1));
             m.addItem (1, "Mute this step (every bar, shown as an outline)", true, cur == 1);
@@ -360,11 +389,8 @@ void GridView::mouseDown (const juce::MouseEvent& e)
             m.addItem (6, "Clear every step change");
             m.addSeparator();
             m.addItem (7, "Natural release for " + juce::String (roleName ((nodal::Role) role)));
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [this, lane, step, role, cur] (int r) {
-                if (r >= 1 && r <= 3) { const uint8_t mod = (uint8_t) (cur == r ? 0 : r); ed.proc.post ([lane, step, mod] (nodal::Player& pl) { pl.setStepMod (lane, step, mod); }); }
-                else if (r == 4) ed.proc.post ([lane, step] (nodal::Player& pl) { pl.setStepMod (lane, step, 0); });
-                else if (r == 5) ed.proc.post ([lane] (nodal::Player& pl) { if (lane < (int) pl.stepMods.size()) pl.stepMods[(size_t) lane].clear(); });
-                else if (r == 6) ed.proc.post ([] (nodal::Player& pl) { for (auto& v : pl.stepMods) v.clear(); });
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [this, lane, role] (int r) {
+                if (r >= 1 && r <= 6) applyStep (r);
                 else if (r == 7)
                 {
                     auto* p = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (role));
@@ -381,6 +407,11 @@ void GridView::mouseDown (const juce::MouseEvent& e)
             flash (lane, releaseText (ed, role));
             return;
         }
+        if (ed.heard->render && lane < (int) ed.heard->render->cells.size())
+        {
+            const int spb = ed.heard->render->cells[(size_t) lane].spb;
+            selectStep (lane, juce::jlimit (0, spb - 1, (int) ((e.x - labelW) / ((getWidth() - labelW) / (float) spb))));
+        }
         dragParam = ed.proc.apvts.getParameter ("rel_" + NodalProcessor::roleKey (role));
         const float ms = dragParam->convertFrom0to1 (dragParam->getValue());
         dragStart = dragParam->convertTo0to1 (ms > 0 ? ms : (float) (ed.heardSeconds (role) * 1000));
@@ -388,9 +419,9 @@ void GridView::mouseDown (const juce::MouseEvent& e)
         flash (lane, releaseText (ed, role));
         return;
     }
-    if (e.x < labelW - 82 || e.x >= labelW - 2 || e.y < rulerH) return;
-    const int lane = (e.y - rulerH) / rowH, k = (e.x - (labelW - 82)) / 16;
-    if (k >= 0 && k < 5) ed.laneButton (lane, k);
+    if (e.y < rulerH) return;
+    for (int k = 0; k < kLaneButtons; ++k)
+        if (e.x >= laneButtonAt (k).getX() && e.x < laneButtonAt (k).getRight()) ed.laneButton ((e.y - rulerH) / rowH, k);
 }
 
 //==============================================================================
@@ -471,7 +502,7 @@ void NodalView::styleBig (juce::Slider& s, float size)
     s.setMouseDragSensitivity (300);
 }
 
-NodalView::NodalView (NodalProcessor& p) : proc (p)
+NodalView::NodalView (NodalProcessor& p) : proc (p), startTab (p), perform (p)
 {
     setLookAndFeel (&lnf);
     tips = std::make_unique<juce::TooltipWindow> (this, 500);
@@ -532,11 +563,11 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
         auto& b = flen[(size_t) i]; b.setButtonText (fl[i]); b.getProperties().set ("chip", true); addAndMakeVisible (b);
         b.onClick = [this, i] { setParam ("freezeLen", (float) i); };
     }
-    shuffleB.onClick = [this] { proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); }); };
-    remixB.onClick = [this] { const int r = juce::Random::getSystemRandom().nextInt (1000000); proc.post ([r] (Player& pl) { pl.engine.forced.push_back ({ pl.nextEngineBar(), r }); pl.invalidateFuture (true); }); };
+    shuffleB.onClick = [this] { proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); }); proc.markEdit ("Shuffle"); };
+    remixB.onClick = [this] { const int r = juce::Random::getSystemRandom().nextInt (1000000); proc.post ([r] (Player& pl) { pl.engine.forced.push_back ({ pl.nextEngineBar(), r }); pl.invalidateFuture (true); }); proc.markEdit ("Remix"); };
     randomB.onClick = [this] {
         if (! seedLocked) setParam ("seed", (float) juce::Random::getSystemRandom().nextInt (1000000));
-        else proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); });
+        else { proc.post ([] (Player& pl) { pl.engine.salt++; pl.invalidateFuture (false); }); proc.markEdit ("Random"); }
     };
     fillB.onClick = [this] { proc.post ([] (Player& pl) { pl.engine.fillBar = pl.nextEngineBar(); pl.invalidateFuture (false); }); };
     tempB.onStateChange = [this] {
@@ -574,6 +605,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
             pl.hold ({}); pl.invalidateFuture (true);
         });
         history.selFrom = history.selTo = -1;
+        proc.markEdit ("Commit");
         showHint ("Committed: that bar is now the anchor, and mutation continues from it.");
     };
     synthB.onClick = [this] { setParam ("kitRec", 0); };
@@ -615,7 +647,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     static const char* macroTips[] = {
         "DENSITY: how many hits play. At 0% you hear the preset's bare skeleton: its anchor hits and little else. Turning it up lets the optional hits in each pattern play more often, and above about 60% adds extra hits in the gaps.",
         "COMPLEXITY: where the hits fall. Low keeps them on the strong beats (1, 2, 3, 4), so the groove is plain and steady. High moves the chances toward off-beats and in-between 16ths, for more syncopation and push. A bar that gets too syncopated is re-rolled, so it never falls apart.",
-        "MUTATION: how much the pattern changes over time. Every few bars (the preset sets how many, shown on the line under the preset name) some hits move, appear or drop out. 50% is the preset's own amount, 100% is double, 0% never changes. Mutations stay close to the preset's anchor pattern, and locked lanes (L) never change.",
+        "MUTATION: how much the pattern changes over time. Every few bars (the preset sets how many, shown on the line under the preset name) some hits move, appear or drop out. 50% is the preset's own amount, 100% is double, 0% never changes. Mutations stay close to the preset's anchor pattern, and locked lanes never change.",
         "MEMORY: how much it repeats itself. Left (fresh): new variations keep coming. Centre (LOCKED): the current pattern loops exactly and mutation stops. Right (shuffle): bars you've already heard come back in a new order. LOOP sets how many bars it remembers.",
         "VARIETY: how often an alternative slice plays instead of the main one. Alternatives show as tilted triangles in the grid. At 0% every hit uses the main sample (the upright triangle).",
         "DYNAMICS: how much loudness varies between hits: accents on strong beats and quieter in-between hits. At 0% hits are close to the same level, at 100% the contrast is strongest.",
@@ -652,7 +684,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     }
     // hover descriptions
     playB.setTooltip ("Start and stop Nodal's own clock (Space)");
-    prevB.setTooltip ("Previous preset (left arrow in the Standalone). It starts at the next bar.");
+    prevB.setTooltip ("Previous preset (left arrow in the Standalone). It starts at the next bar, or the next phrase if Perform says so.");
     nextB.setTooltip ("Next preset (right arrow in the Standalone). It starts at the next bar.");
     presetBox.setTooltip ("52 presets in families. Each starts minimal (Density 0) so you can build it up.");
     lockSeedB.setTooltip ("Keep the seed: Random then reshuffles the dice but keeps the same patterns and walks");
@@ -667,6 +699,7 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     synthB.setTooltip ("Use the built-in synth sounds (6 per role)");
     recB.setTooltip ("Use the sounds sliced from your recording");
     loadB.setTooltip ("Choose a long recording to slice into a kit (or drop one on the window)");
+    tabStartB.setTooltip ("Eight presets that groove straight away"); tabPerformB.setTooltip ("Snapshots, morph, phrase length, mutes and MIDI");
     tabMacrosB.setTooltip ("The pattern macros");
     tabKitB.setTooltip ("The sounds: kit, recording, and each role's pitch and release");
     for (auto& b : sizeB) b.setTooltip ("Window size (or drag the bottom-right corner)");
@@ -675,9 +708,30 @@ NodalView::NodalView (NodalProcessor& p) : proc (p)
     addAndMakeVisible (history);
     sampleEd = std::make_unique<SampleEditorPanel> (*this);
     addChildComponent (*sampleEd);
-    for (auto* b : { &tabMacrosB, &tabKitB }) { b->getProperties().set ("chip", true); b->getProperties().set ("size", 13.f); addAndMakeVisible (*b); }
+    for (auto* b : { &tabStartB, &tabMacrosB, &tabPerformB, &tabKitB }) { b->getProperties().set ("chip", true); b->getProperties().set ("size", 13.f); addAndMakeVisible (*b); }
     tabMacrosB.onClick = [this] { showTab (0); };
     tabKitB.onClick = [this] { showTab (1); };
+    tabStartB.onClick = [this] { showTab (2); };
+    tabPerformB.onClick = [this] { showTab (3); };
+    addChildComponent (startTab); addChildComponent (perform);
+    startTab.onHint = perform.onHint = [this] (const juce::String& t) { showHint (t); };
+    undoB.onClick = [this] { showHint (proc.undoText() + "."); proc.undo(); };
+    redoB.onClick = [this] { showHint (proc.redoText() + "."); proc.redo(); };
+    addAndMakeVisible (undoB); addAndMakeVisible (redoB);
+    static const char* stepNames[] = { "Mute step", "Ghost", "Delete", "Clear step", "Clear lane", "Clear all" };
+    static const char* stepTips[] = { "Silences this step in every bar. It stays visible as an outline.", "Plays this step quietly", "Hides and silences this step", "Puts this step back as it was", "Puts every step in this lane back", "Puts every step in the pattern back" };
+    for (int i = 0; i < 6; ++i) { auto& b = stepB[(size_t) i]; b.setButtonText (stepNames[i]); b.setTooltip (stepTips[i]); b.onClick = [this, i] { grid.applyStep (i + 1); }; addChildComponent (b); }
+    {
+        auto pct = [] (float v) { return v < 0.005f ? juce::String ("off") : juce::String ((int) std::lround (v * 100)) + "%"; };
+        const std::pair<const char*, const char*> ks[] { { "punch", "PUNCH" }, { "sub", "SUB UNDER KICK" }, { "layer", "SYNTH LAYER" } };
+        const char* kt[] = { "PUNCH: a sharper attack on every sound but Texture.", "SUB: a short sine under the kick, tuned to it, or to the key if one is set.", "SYNTH LAYER: puts Nodal's own kick and snare under the ones from your recording, lined up to the hit." };
+        for (int i = 0; i < 3; ++i) { auto e = std::make_unique<Encoder> (*s.getParameter (ks[i].first), ks[i].second, false, pct, 0.f); e->small = 1; e->setTooltip (kt[i]); addChildComponent (*e); clubEnc.push_back (std::move (e)); }
+        if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (s.getParameter ("clubKey"))) clubKey.addItemList (c->choices, 1);
+        clubKey.setTooltip ("Tunes the kick and toms to the nearest note of this key. Sounds with no clear pitch are left alone.");
+        clubKeyA = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (s, "clubKey", clubKey); addChildComponent (clubKey);
+        clubLevelB.setTooltip ("With Fit to role on, levels each sound by its loudest moment instead of its average, so quiet recordings hit as hard as finished drums.");
+        clubLevelB.onClick = [this] { setParam ("clubLevel", param ("clubLevel") > 0.5f ? 0.f : 1.f); }; addChildComponent (clubLevelB);
+    }
     for (size_t i = 0; i < sizeB.size(); ++i)
     {
         auto& b = sizeB[i]; b.setButtonText (juce::String ((int) std::lround (kSizes[i] * 100)) + "%"); b.getProperties().set ("chip", true); addAndMakeVisible (b);
@@ -740,8 +794,9 @@ void NodalView::laneButton (int lane, int which)
             if (next) std::rotate (P.begin(), P.begin() + 1, P.end()); else std::rotate (P.rbegin(), P.rbegin() + 1, P.rend());
             pl.spanChanged(); pl.audition ((Role) role, 0);
         });
+        return;
     }
-    else if (which == 2)
+    if (which == 2)
         proc.post ([lane] (Player& pl) {
             auto& E = pl.engine;
             if (E.locks.count (lane)) E.locks.erase (lane);
@@ -753,6 +808,7 @@ void NodalView::laneButton (int lane, int which)
             auto& v = which == 3 ? pl.mutes : pl.solos;
             if (lane < (int) v.size()) v[(size_t) lane] = ! v[(size_t) lane];
         });
+    proc.markEdit (which == 2 ? "Lock lane" : which == 3 ? "Mute lane" : "Solo lane");
 }
 void NodalView::holdHistory (int64_t from, int64_t to)
 {
@@ -864,16 +920,20 @@ void NodalView::mouseDoubleClick (const juce::MouseEvent& e)
 
 void NodalView::showTab (int t)
 {
-    tab = juce::jlimit (0, 1, t);
+    tab = juce::jlimit (0, 3, t);
     proc.uiTab = tab;
     const bool m = tab == 0;
     for (int i = 0; i < 10; ++i) macros[(size_t) i]->setVisible (m);
     memLen.setVisible (m);
-    for (auto* b : { &synthB, &recB, &fitB, &loadB, &recentB, &refreshB }) b->setVisible (! m);
-    spanEnc->setVisible (! m);
+    for (auto* b : { &synthB, &recB, &fitB, &loadB, &recentB, &refreshB }) b->setVisible (tab == 1);
+    spanEnc->setVisible (tab == 1); clubKey.setVisible (tab == 1); clubLevelB.setVisible (tab == 1);
+    for (auto& e : clubEnc) e->setVisible (tab == 1);
+    startTab.setVisible (tab == 2); if (tab == 2) startTab.opened();
+    perform.setVisible (tab == 3);
     updateKitVisibility();
     tabMacrosB.setToggleState (m, juce::dontSendNotification);
-    tabKitB.setToggleState (! m, juce::dontSendNotification);
+    tabKitB.setToggleState (tab == 1, juce::dontSendNotification);
+    tabStartB.setToggleState (tab == 2, juce::dontSendNotification); tabPerformB.setToggleState (tab == 3, juce::dontSendNotification);
     setSize (NodalEditor::designW, contentHeight());
     if (onSize) onSize (proc.uiScale > 0 ? proc.uiScale : 1.f);   // the window grows or shrinks with the tab
     repaint();
@@ -926,15 +986,24 @@ void NodalView::timerCallback()
     recB.setEnabled (snap.recReady);
     for (int r = 0; r < numRoles; ++r) snapB[(size_t) r].setToggleState (param ("snap_" + NodalProcessor::roleKey (r)) > 0.5f, juce::dontSendNotification);
     const int shown = snap.pending >= 0 ? snap.pending : (int) param ("preset");
-    if (shown != lastPreset) { lastPreset = shown; presetBox.setSelectedId (shown + 1, juce::dontSendNotification); history.selFrom = history.selTo = -1; }
+    if (shown != lastPreset) { lastPreset = shown; grid.selLane = -1; presetBox.setSelectedId (shown + 1, juce::dontSendNotification); history.selFrom = history.selTo = -1; }
     bool idsChanged = snap.useRec != lastRec;
     for (int r = 0; r < numRoles; ++r) idsChanged |= snap.poolIds[(size_t) r] != lastIds[(size_t) r];
     if (idsChanged) { lastIds = snap.poolIds; lastRec = snap.useRec; rebuildChips(); }
+    updateStepButtons();
+    undoB.setEnabled (proc.canUndo()); undoB.setTooltip (proc.undoText()); redoB.setEnabled (proc.canRedo()); redoB.setTooltip (proc.redoText());
+    clubLevelB.setToggleState (param ("clubLevel") > 0.5f, juce::dontSendNotification);
     commitB.setEnabled (history.selFrom >= 0 && history.selFrom == history.selTo);
     releaseB.setEnabled (history.selFrom >= 0 || snap.frozen);
     repaint();
 }
 
+void NodalView::updateStepButtons()
+{
+    const bool on = grid.selLane >= 0;
+    const int mod = grid.stepModAt (grid.selLane, grid.selStep);
+    for (int i = 0; i < 6; ++i) { stepB[(size_t) i].setVisible (on); stepB[(size_t) i].setToggleState (i < 3 && mod == i + 1, juce::dontSendNotification); }
+}
 juce::String NodalView::statusText() const
 {
     if (! proc.audioRunning()) return "Waiting for audio from the host. If this stays, check that your DAW's audio engine is on and the track is active." + DOT + proc.audioInfo();
@@ -942,13 +1011,14 @@ juce::String NodalView::statusText() const
                                           + (isStandalone() ? " Space plays, arrow keys change preset, F freezes." : "") + DOT + proc.audioInfo();
     juce::String s = "BAR " + juce::String (heard->engineBar + 1);
     if (proc.hostIsDriving()) s << "    " << juce::String (snap.bpm, snap.bpm < 100 ? 1 : 0) << " BPM (DAW x " << NodalProcessor::rateNames()[(int) param ("rate")] << ")";
-    const int every = juce::jmax (1, snap.every), toNext = every - (heard->engineBar % every);
+    const int toNext = juce::jmax (1, snap.toMutation);
     s << "    " << (snap.frozen ? juce::String ("MUTATION paused") : "MUTATION IN " + juce::String (toNext));
     if (heard->render) s << "    SYNC " << juce::String (heard->render->sync, 2) << (heard->render->sync <= 0.25 ? " minimal" : heard->render->sync <= 0.45 ? " groove" : " high")
                          << "    HITS " << heard->render->onsets;
     if (snap.frozen) s << "    FROZEN";
     if (snap.waiting && snap.preset < (int) proc.presets().size()) s << DOT << "next: " << U8 (proc.presets()[(size_t) snap.preset].name.c_str()) << " when Freeze is off";
-    else if (snap.pending >= 0 && snap.pending < (int) proc.presets().size()) s << DOT << "next bar: " << U8 (proc.presets()[(size_t) snap.pending].name.c_str());
+    else if (snap.pending >= 0 && snap.pending < (int) proc.presets().size()) s << DOT << (snap.barsToChange > 1 ? "in " + juce::String (snap.barsToChange) + " bars: " : juce::String ("next bar: ")) << U8 (proc.presets()[(size_t) snap.pending].name.c_str());
+    else if (snap.sceneWaiting) s << DOT << (snap.barsToChange > 1 ? "snapshot in " + juce::String (snap.barsToChange) + " bars" : juce::String ("snapshot on the next bar"));
     if (heard->note.size() && ! snap.frozen) s << "    changed: " << U8 (heard->note.c_str());
     return s;
 }
@@ -976,7 +1046,8 @@ void NodalView::paint (juce::Graphics& g)
     }
     g.setFont (NCol::font (11.f)); g.setColour (NCol::mute);
     g.drawFittedText (statusText(), statusArea, juce::Justification::centredLeft, 1);
-    g.drawText (U8 ("triangle size = velocity \xc2\xb7 upright = main slice, tilted = alternative \xc2\xb7 faint = chance it plays \xc2\xb7 dotted trail = sound length \xc2\xb7 drag = release, scroll = bend, right-click = step menu"),
+    if (grid.selLane >= 0) g.drawText ((heard && heard->lanes && grid.selLane < (int) heard->lanes->size() ? juce::String (roleName ((*heard->lanes)[(size_t) grid.selLane].role)).toUpperCase() : juce::String()) + " STEP " + juce::String (grid.selStep + 1), X, stepB[0].getY(), 150, 20, juce::Justification::centredLeft);
+    else g.drawText (U8 ("triangle size = velocity \xc2\xb7 upright = main slice, tilted = alternative \xc2\xb7 faint = chance it plays \xc2\xb7 dotted trail = sound length \xc2\xb7 drag = release, scroll = bend, click = edit a step"),
                 X, grid.getBottom() + 4, getWidth() - 2 * X, 18, juce::Justification::centredLeft);
     g.drawText (U8 ("HISTORY \xc2\xb7 LAST 32 BARS"), X, history.getY() - 26, 300, 24, juce::Justification::centredLeft);
     g.drawText (hint.isNotEmpty() ? hint : U8 ("Click a bar to hold it on loop, shift-click to hold a run, then Commit to keep evolving from it."), X, history.getBottom() + 4, getWidth() - 2 * X, 16, juce::Justification::centredLeft);
@@ -984,16 +1055,18 @@ void NodalView::paint (juce::Graphics& g)
     g.setColour (NCol::faint); g.fillRect (X, tabArea.getY() - 6, getWidth() - 2 * X, 1);
     g.setColour (NCol::mute); g.setFont (NCol::font (11.f));
     g.drawText ("SIZE", sizeB[0].getX() - 44, tabArea.getY(), 40, tabArea.getHeight(), juce::Justification::centredRight);
-    if (tab == 0)
+    if (tab != 1)
     {
-    g.setColour (NCol::mute); g.drawText (U8 ("fresh \xc2\xb7 lock \xc2\xb7 shuf"), macros[3]->getX(), macros[3]->getBottom() + 2, 160, 16, juce::Justification::centredLeft);
+        if (tab != 0) return;
+        g.setColour (NCol::mute); g.drawText (U8 ("fresh \xc2\xb7 lock \xc2\xb7 shuf"), macros[3]->getX(), macros[3]->getBottom() + 2, 160, 16, juce::Justification::centredLeft);
         return;
     }
     // kit
+    g.setColour (NCol::mute); g.setFont (NCol::font (11.f)); g.drawText ("KEY", clubKey.getX() - 34, clubArea.getY(), 30, clubArea.getHeight(), juce::Justification::centredRight);
     const int er = editingRole();
     if (er >= 0)
     {
-        const int y = kitArea.getBottom() + 6;
+        const int y = clubArea.getBottom() + 6;
         drawRoleMark (g, er, X, y + kitRowH / 2);
         g.setColour (NCol::ink); g.setFont (NCol::font (13.f));
         g.drawText (roleName ((Role) er), X + 14, y, 80, kitRowH, juce::Justification::centredLeft);
@@ -1012,7 +1085,7 @@ void NodalView::paint (juce::Graphics& g)
     g.drawText (U8 ("\xc2\xb7 WAV, AIFF, FLAC, MP3 or OGG up to about 30 minutes, or use Load recording"), dropArea.reduced (14, 0).withTrimmedLeft (200), juce::Justification::centredLeft, true);
     const auto status = proc.recordingStatus(); const float prog = proc.recordingProgress();
     g.setFont (NCol::font (11.f));
-    g.drawFittedText (status.isNotEmpty() ? status : juce::String ("Synth kit: 6 variations per role, so Variety is audible before you load anything."),
+    g.drawFittedText (proc.clubBusy() ? juce::String ("Finishing the kit...") : proc.clubStatus().isNotEmpty() && status.isEmpty() ? proc.clubStatus() : status.isNotEmpty() ? status : juce::String ("Synth kit: 6 variations per role, so Variety is audible before you load anything."),
                       X, dropArea.getBottom() + 4, getWidth() - 2 * X, 18, juce::Justification::centredLeft, 1);
     if (prog > 0 && prog < 1) { g.setColour (NCol::track); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, dropArea.getWidth(), 2); g.setColour (NCol::acc); g.fillRect (dropArea.getX(), dropArea.getBottom() - 2, (int) (dropArea.getWidth() * prog), 2); }
     for (int r = 0; r < numRoles; ++r)
@@ -1059,10 +1132,14 @@ void NodalView::resized()
     tabArea = { X, history.getBottom() + 30, W, 28 };
     {
         auto ta = tabArea;
-        tabMacrosB.setBounds (ta.removeFromLeft (86)); ta.removeFromLeft (4); tabKitB.setBounds (ta.removeFromLeft (56));
+        tabStartB.setBounds (ta.removeFromLeft (104)); ta.removeFromLeft (4); tabMacrosB.setBounds (ta.removeFromLeft (80)); ta.removeFromLeft (4);
+        tabPerformB.setBounds (ta.removeFromLeft (88)); ta.removeFromLeft (4); tabKitB.setBounds (ta.removeFromLeft (56)); ta.removeFromLeft (30);
+        undoB.setBounds (ta.removeFromLeft (56)); redoB.setBounds (ta.removeFromLeft (56));
         for (int i = (int) sizeB.size() - 1; i >= 0; --i) { sizeB[(size_t) i].setBounds (ta.removeFromRight (50)); ta.removeFromRight (2); }
     }
     const int panelY = tabArea.getBottom() + 18;
+    startTab.setBounds (X, panelY, W, 170); perform.setBounds (X, panelY, W, PerformPanel::kHeight);
+    { int sx = X + 150; static const int sw[] = { 88, 60, 68, 92, 92, 86 }; for (int i = 0; i < 6; ++i) { stepB[(size_t) i].setBounds (sx, grid.getBottom() + 3, sw[i], 20); sx += sw[i] + 4; } }
     macroArea = { X, panelY, W, 120 };
     const int gap = 28;
     for (int rowI = 0; rowI < 2; ++rowI)
@@ -1075,7 +1152,13 @@ void NodalView::resized()
     auto kh = kitArea;
     synthB.setBounds (kh.removeFromLeft (100)); recB.setBounds (kh.removeFromLeft (140)); loadB.setBounds (kh.removeFromLeft (150)); recentB.setBounds (kh.removeFromLeft (74)); refreshB.setBounds (kh.removeFromLeft (160));
     spanEnc->setBounds (kh.removeFromRight (160).withHeight (28)); kh.removeFromRight (16); fitB.setBounds (kh.removeFromRight (110));
-    dropArea = { X, kitArea.getBottom() + 6, W, 30 };
+    clubArea = { X, kitArea.getBottom() + 8, W, 30 };
+    {
+        auto ca = clubArea;
+        for (auto& e : clubEnc) { e->setBounds (ca.removeFromLeft (220).withHeight (28)); ca.removeFromLeft (24); }
+        ca.removeFromLeft (30); clubKey.setBounds (ca.removeFromLeft (110)); clubLevelB.setBounds (ca.removeFromRight (150));
+    }
+    dropArea = { X, clubArea.getBottom() + 6, W, 30 };
     poolsArea = { X, dropArea.getBottom() + 26, W, numRoles * kitRowH };
     const int chipsX = X + 100, encX = chipsX + 8 * 34 + 14, encW = (getWidth() - X - encX - 70 - 4 * 12) / 5;
     std::array<int, numRoles> perRole {};
@@ -1092,7 +1175,7 @@ void NodalView::resized()
         for (int k = 0; k < 5; ++k) kitEnc[(size_t) (r * 5 + k)]->setBounds (encX + k * (encW + 12), y, encW, 28);
         snapB[(size_t) r].setBounds (getWidth() - X - 62, y, 62, 28);
     }
-    const int edTop = kitArea.getBottom() + 6 + kitRowH + 10;
+    const int edTop = clubArea.getBottom() + 6 + kitRowH + 10;
     sampleEdArea = { X, edTop, W, getHeight() - edTop - 26 };
     if (sampleEd) sampleEd->setBounds (sampleEdArea);
 }
@@ -1100,7 +1183,7 @@ void NodalView::resized()
 int NodalView::rowY (int r) const
 {
     const int er = editingRole();
-    if (er >= 0) return kitArea.getBottom() + 6;   // only the edited role is shown, at the top
+    if (er >= 0) return clubArea.getBottom() + 6;   // only the edited role is shown, at the top
     return poolsArea.getY() + r * kitRowH;
 }
 

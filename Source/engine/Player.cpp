@@ -19,7 +19,11 @@ float Player::Comp::process (float x)
     return (float) (x * std::pow (10.0, gr / 20));
 }
 
-Player::Player() { master.thrDb = -10; master.ratio = 3; master.att = 0.003; master.rel = 0.15; }
+Player::Player() { master.thrDb = -10; master.ratio = 3; master.att = 0.003; master.rel = 0.15;
+    for (int r = 0; r < numRoles; ++r) roleMutes.lanes[(size_t) r] = 1u << r;
+    roleMutes.lanes[7] = ((1u << numRoles) - 1) & ~1u;
+    holdChange.startAt = selecta::Quantize::Now; holdChange.returnAt = selecta::Quantize::Bar;
+}
 
 void Player::prepare (double sampleRate, int maxBlock)
 {
@@ -54,21 +58,32 @@ void Player::updateComps()
     }
 }
 
-void Player::loadPresetNow (int index) { applyPresetLoad (index, 0); pending = -1; } // stopped: the preset lines up with the song from bar 1
-void Player::queuePreset (int index) { pending = std::clamp (index, 0, (int) presets.size() - 1); }
+void Player::loadPresetNow (int index, bool keepMacros) { applyPresetLoad (index, 0, keepMacros); pending = -1; } // stopped: the preset lines up with the song from bar 1
+void Player::queuePreset (int index, int64_t atBar, bool keepMacros) { pending = std::clamp (index, 0, (int) presets.size() - 1); pendingAt = atBar; pendingKeep = keepMacros; }
 
-void Player::applyPresetLoad (int index, int64_t atBar)
+void Player::setMorphTarget (const MorphTarget& t)
+{
+    if (! t.on || presets.empty()) { morphB.on = false; return; }
+    const bool other = ! morphB.on || t.preset != morphB.preset || t.seed != morphB.seed || t.salt != morphB.salt;
+    morphB = t;
+    if (other) { engineB.load (presets[(size_t) std::clamp (t.preset, 0, (int) presets.size() - 1)]); laneSnapB = std::make_shared<const std::vector<Lane>> (engineB.lanes()); }
+    engineB.seed = t.seed; engineB.salt = t.salt; engineB.macros = t.macros; engineB.swing = t.swing; engineB.lock = engine.lock;
+    engineB.songBar0 = eb0;
+    engineB.truncateStates (nextEngineBar()); engineB.invalidateFrom (nextEngineBar());
+}
+
+void Player::applyPresetLoad (int index, int64_t atBar, bool keepMacros)
 {
     if (presets.empty()) return;
     presetIndex = std::clamp (index, 0, (int) presets.size() - 1);
     const auto keep = engine.macros;
     engine.load (presets[(size_t) presetIndex]);
-    engine.macros = keep; engine.macros.resetPresetStart();
+    engine.macros = keep; if (! keepMacros) engine.macros.resetPresetStart();
     if (freezeOn) engine.bpm = freezeBpm;
     laneSnap = std::make_shared<const std::vector<Lane>> (engine.lanes());
     mutes.assign (engine.lanes().size(), false); solos.assign (engine.lanes().size(), false);
     stepMods.assign (engine.lanes().size(), {});
-    eb0 = atBar;
+    setOrigin (atBar); engineB.reset();
 }
 
 void Player::setFreeze (bool on)
@@ -87,7 +102,7 @@ void Player::setFreeze (bool on)
     else
     {
         freezeOn = false; freezeEnd = nextBar - 1;   // the bar already scheduled finishes frozen
-        if (freezePreset != presetIndex) { eb0 = nextBar; engine.reset(); engine.bpm = presets[(size_t) presetIndex].bpm; engine.swing = presets[(size_t) presetIndex].swing; }
+        if (freezePreset != presetIndex) { setOrigin (nextBar); engine.reset(); engineB.reset(); engine.bpm = presets[(size_t) presetIndex].bpm; engine.swing = presets[(size_t) presetIndex].swing; }
         else engine.invalidateFrom (engineBarFor (nextBar));
     }
 }
@@ -120,7 +135,9 @@ double Player::heardSeconds (const Slice& s, Role r) const
 
 void Player::queueBar (int64_t tb, double bpm)
 {
-    if (pending >= 0) { applyPresetLoad (pending, tb); pending = -1; }
+    if (tb < 0) return;   // a count-in before bar 1 is silent
+    if (beforeBar) beforeBar (tb);
+    if (pending >= 0 && tb >= pendingAt) { applyPresetLoad (pending, tb, pendingKeep); pending = -1; }
     const bool isFrozen = ! freezeBars.empty() && tb >= freezeFrom && (freezeOn || tb <= freezeEnd);
     PlayedBar pb; pb.transportBar = tb; pb.preset = presetIndex;
     if (isFrozen)
@@ -130,7 +147,7 @@ void Player::queueBar (int64_t tb, double bpm)
     }
     else
     {
-        if (engineBarFor (tb) < 0) { eb0 = 0; engine.reset(); } // the song moved back before the preset's start bar
+        if (engineBarFor (tb) < 0) { setOrigin (0); engine.reset(); engineB.reset(); } // the song moved back before the preset's start bar
         const int eb = engineBarFor (tb);
         pb.engineBar = eb;
         pb.render = std::make_shared<const BarRender> (engine.render (eb));
@@ -141,16 +158,50 @@ void Player::queueBar (int64_t tb, double bpm)
     if (onBarQueued) onBarQueued (pb);
     if (! pb.render || ! pb.lanes) return;
 
+    if (morphB.on && ! pb.frozen && laneSnapB)
+    {   // both sides of the morph, compared hit by hit: which are shared, which leave first, whose kick
+        engineB.bpm = engine.bpm;
+        const auto& rb = engineB.render (engineBarFor (tb));
+        static constexpr std::array<selecta::Role, numRoles> roles { selecta::Role::Kick, selecta::Role::Snare, selecta::Role::ClosedHat, selecta::Role::Rim, selecta::Role::Tom, selecta::Role::Shaker, selecta::Role::Texture };
+        auto toHits = [] (const std::vector<Event>& ev, const std::vector<Lane>& ls, std::vector<selecta::Hit>& out) {
+            out.clear();
+            for (size_t i = 0; i < ev.size(); ++i) out.push_back ({ ev[i].tick, 0, (int) ls[(size_t) ev[i].lane].role, (float) (ev[i].v * 127), (int) i });   // length carries the event's index
+        };
+        toHits (pb.render->events, *pb.lanes, hitsA); toHits (rb.events, *laneSnapB, hitsB);
+        plan.build (hitsA, hitsB, roles);
+        std::vector<selecta::MorphHit> ma (hitsA.size()), mb (hitsB.size()); std::vector<char> skipB (hitsB.size(), 1);
+        for (const auto& h : plan.hits())
+            if (h.from == selecta::MorphHit::From::B) { mb[(size_t) h.hit.length] = h; skipB[(size_t) h.hit.length] = 0; }
+            else ma[(size_t) h.hit.length] = h;
+        for (const auto& h : plan.hits())
+            if (h.from == selecta::MorphHit::From::Both)
+                for (size_t j = 0; j < hitsB.size(); ++j)
+                    if (skipB[j] && hitsB[j].tick == h.hit.tick && hitsB[j].lane == h.hit.lane) { mb[j] = h; skipB[j] = 0; break; }
+        queueEvents (pb, { pb.lanes.get(), &pb.render->events, &ma, nullptr, false }, tb, bpm);
+        queueEvents (pb, { laneSnapB.get(), &rb.events, &mb, &skipB, true }, tb, bpm);
+    }
+    else queueEvents (pb, { pb.lanes.get(), &pb.render->events, nullptr, nullptr, false }, tb, bpm);
+    std::stable_sort (queue.begin(), queue.end(), [] (const Item& a, const Item& b) { return a.ppq < b.ppq; });
+}
+
+void Player::queueEvents (const PlayedBar& pb, const Side& side, int64_t tb, double bpm)
+{
     const double ppqPerSec = bpm / 60, ppqPerTick = 1.0 / TPB;
-    const auto& lanes = *pb.lanes;
-    const bool live = ! pb.frozen || pb.preset == presetIndex;
+    const auto& lanes = *side.lanes;
+    const bool live = (! pb.frozen || pb.preset == presetIndex) && ! side.isB;   // lane buttons and step changes belong to the pattern on screen
     bool anySolo = false; if (live) for (bool s : solos) anySolo |= s;
-    for (auto& e : pb.render->events)
+    for (size_t ei = 0; ei < side.events->size(); ++ei)
     {
+        const auto& e = (*side.events)[ei];
+        if (side.skip != nullptr && (*side.skip)[ei]) continue;
         if (e.lane >= (int) lanes.size()) continue;
         const Lane& L = lanes[(size_t) e.lane];
-        if (live && e.lane < (int) mutes.size() && (mutes[(size_t) e.lane] || (anySolo && ! solos[(size_t) e.lane]))) continue;
-        const uint8_t sm = live ? stepMod (e.lane, e.tick / L.res) : stepNone;
+        if (live && e.lane < (int) mutes.size() && (mutes[(size_t) e.lane] || (anySolo && ! solos[(size_t) e.lane])))
+        {   // a muted kick still drives the duck output
+            if (L.role == Role::Kick) { Item it; it.ppq = tb * 4.0 + e.tick * ppqPerTick; it.lane = e.lane; it.role = L.role; it.vel = e.v; it.silent = true; it.tick = tb * BAR + e.tick; queue.push_back (it); }
+            continue;
+        }
+        const uint8_t sm = live ? stepMod (e.lane, e.tick / L.res) : (uint8_t) stepNone;
         if (sm == stepMute || sm == stepDelete) continue;
         auto& P = pool (L.role); if (P.empty()) continue;
         const bool fromRec = useRec && ! rec[(size_t) L.role].empty();
@@ -161,7 +212,8 @@ void Player::queueBar (int64_t tb, double bpm)
         double dr = S.drift > 0 ? (hashUnit ({ engine.seed, e.lane, tb, e.tick, 61 }) * 2 - 1) * S.drift : 0;
         if (L.role == Role::TomBell) dr = std::clamp (dr, -0.35, 0.35); // no melodies from bells (mapping rule)
         rate *= baseRate (*sl, L.role) * std::pow (2.0, dr / 12);
-        double gain = std::pow (sm == stepGhost ? e.v * 0.4 : e.v, 1.6) * (fitOn ? sl->fitGain : 1.0) * sl->trimGain * std::pow (10.0, S.gainDb / 20);
+        const double roleDb = side.isB ? morphB.gainDb[(size_t) L.role] : S.gainDb;
+        double gain = (side.morph != nullptr ? 1.0 : std::pow (sm == stepGhost ? e.v * 0.4 : e.v, 1.6)) * (fitOn ? sl->fitGain : 1.0) * sl->trimGain * std::pow (10.0, roleDb / 20);
         double off = std::min (e.startMs / 1000, sl->seconds() * 0.5);
         double dur = sl->seconds() - off;
         if (e.excerpt && L.role == Role::Texture) dur = std::min (dur, 4 * 60 / bpm * (1 + (e.v > 0.5 ? 1 : 0)));
@@ -174,36 +226,74 @@ void Player::queueBar (int64_t tb, double bpm)
             Item it; it.ppq = base + tt * ppqPerSec; it.lane = e.lane; it.role = L.role; it.slice = sl; it.rate = rate; it.vel = sm == stepGhost ? e.v * 0.4 : e.v; it.bend = S.bend; it.bendSec = std::max (0.001, S.slopeMs / 1000);
             it.gain = gain * (e.hasRat ? 1 + (e.rat.velEnd - 1) * (k / (double) std::max (1, hits - 1)) : 1.0);
             it.startPos = off * sl->sampleRate; it.playLen = dur; it.texture = L.role == Role::Texture;
+            const double place = e.tick + (tt * ppqPerSec) * TPB;   // rolls step across the grid; swing and feel are the offset
+            it.tick = tb * BAR + (int64_t) std::floor (place + 1e-6); it.offTicks = place - std::floor (place + 1e-6) + e.off / 1000 * ppqPerSec * TPB;
+            if (side.morph != nullptr)
+            {
+                it.morphs = true; it.mh = (*side.morph)[ei];
+                if (sm == stepGhost) { it.mh.hit.velocity *= 0.4f; it.mh.velocityB *= 0.4f; }
+                if (it.mh.from == selecta::MorphHit::From::Both) { it.side = side.isB ? 2 : 1; it.gainStepDb = morphB.gainDb[(size_t) L.role] - S.gainDb; }
+            }
             queue.push_back (it);
             if (e.hasRat) tt += stepSec / hits * std::pow (1 + e.rat.pace, k);
         }
     }
-    std::stable_sort (queue.begin(), queue.end(), [] (const Item& a, const Item& b) { return a.ppq < b.ppq; });
 }
 
 void Player::process (const Transport& t, float* left, float* right, int n)
 {
     std::fill (left, left + n, 0.f); std::fill (right, right + n, 0.f);
-    numHitsOut = 0;
+    numHitsOut = 0; numKicksOut = 0;
     if (t.playing && ! presets.empty())
     {
         const double ppqPerSample = t.bpm / 60 / sr, ppq0 = t.ppq, ppq1 = ppq0 + n * ppqPerSample;
         if (! freezeOn) engine.bpm = t.bpm;
-        if (! wasPlaying || std::abs (ppq0 - expectedPpq) > 1e-3)
+        const double blockBeats = ppq1 - ppq0;
+        const bool jumped = ! wasPlaying || std::abs (ppq0 - expectedPpq) > 1e-3 + 0.1 * blockBeats;   // a tempo change inside a block isn't a jump
+        if (jumped)
         {   // started or jumped: reschedule from the bar we're in
-            queue.clear();
+            queue.clear(); lastGateBar = INT64_MIN; kickGate.reset();
             nextBar = (int64_t) std::floor (ppq0 / 4 + 1e-9);
-            if (ppq0 - nextBar * 4.0 > 1e-6) ++nextBar; // a bar already under way plays from the next bar line
+            // What was waiting for a point the song has now jumped away from happens here
+            if (wasPlaying && mutesDueAt != INT64_MAX) { roleMutes.muted = nextMutes; mutesDueAt = INT64_MAX; }
+            if (holdChange.isHeld()) { if (! holdChange.active ((int64_t) std::floor (ppq0 * TPB))) { holdChange.cancel(); holdChange.press ((int64_t) std::floor (ppq0 * TPB), engine.lock); } }
+            else if (! holdChange.isLatched()) holdChange.cancel();
+            // A loop plays with today's settings from its first bar, as a bounce of the same project would
+            if (stale) for (auto* e : { &engine, &engineB }) { e->truncateStates (0); e->invalidateFrom (0); }
+            stale = false;
         }
         const double look = 0.06 * t.bpm / 60; // 60 ms ahead covers swing, nudges and onset compensation
-        while (nextBar * 4.0 - look < ppq1) queueBar (nextBar++, t.bpm);
+        while (nextBar * 4.0 - look < ppq1) { queueBar (nextBar, t.bpm); ++nextBar; }
+        if (jumped)   // into the middle of a bar: play the rest of it. A DAW that loops inside a block arrives a little late, so the last block's worth still sounds.
+            queue.erase (std::remove_if (queue.begin(), queue.end(), [&] (const Item& i) { return i.ppq < ppq0 - blockBeats && i.tick < (int64_t) std::floor ((ppq0 - blockBeats) * TPB); }), queue.end());
         size_t used = 0;
         for (; used < queue.size() && queue[used].ppq < ppq1; ++used)
-            startVoice (queue[used], std::clamp ((int) std::floor ((queue[used].ppq - ppq0) / ppqPerSample), 0, n - 1));
+        {
+            auto& it = queue[used];
+            const int at = std::clamp ((int) std::floor ((it.ppq - ppq0) / ppqPerSample), 0, n - 1);
+            if (it.tick >= mutesDueAt) { roleMutes.muted = nextMutes; mutesDueAt = INT64_MAX; }
+            uint8_t muted = roleMutes.muted;
+            if (it.morphs)
+            {
+                const float x = holdChange.active (it.tick) ? 1.f : morph;
+                const int64_t bar = selecta::floorDiv (it.tick, BAR);
+                if (bar > lastGateBar) { kickFromB[(size_t) (bar & 1)] = kickGate.update (it.tick, x); lastGateBar = bar; }   // whose kick: decided once a bar
+                const bool fromB = it.mh.anchored ? kickFromB[(size_t) (bar & 1)] : x >= 0.5f;
+                if (it.side != 0 && (it.side == 2) != fromB) continue;
+                const float v = selecta::MorphPlan::plays (it.mh, x, kickFromB[(size_t) (bar & 1)]);
+                if (v <= 0) continue;
+                it.vel = v / 127.0; it.gain *= std::pow (it.vel, 1.6) * std::pow (10.0, it.gainStepDb * (it.side == 2 ? x - 1.f : x) / 20);
+                if (it.mh.from == selecta::MorphHit::From::B || x >= 1.f) muted = morphB.muted;
+            }
+            if (it.role == Role::Kick && numKicksOut < (int) kicksOut.size()) kicksOut[(size_t) numKicksOut++] = { it.role, at, (float) it.vel, 0, it.tick, 0 };
+            uint32_t mutedRoles = 0; for (int g = 0; g < 8; ++g) if ((muted >> g) & 1) mutedRoles |= roleMutes.lanes[(size_t) g];
+            if (it.silent || ((mutedRoles >> (int) it.role) & 1u)) continue;
+            startVoice (it, at);
+        }
         queue.erase (queue.begin(), queue.begin() + (long) used);
         expectedPpq = ppq1;
     }
-    else if (wasPlaying) queue.clear();
+    else if (wasPlaying) { queue.clear(); if (mutesDueAt != INT64_MAX) { roleMutes.muted = nextMutes; mutesDueAt = INT64_MAX; } }
     wasPlaying = t.playing;
     renderVoices (left, right, n);
     sampleClock += n;
@@ -223,7 +313,8 @@ void Player::startVoice (const Item& it, int offset)
     if (it.lane >= 0 && it.slice)
     {
         lastHitId[(size_t) it.role] = it.slice->id; ++hitSerial[(size_t) it.role];
-        if (numHitsOut < (int) hitsOut.size()) hitsOut[(size_t) numHitsOut++] = { it.role, offset, (float) it.vel, it.playLen / std::max (1e-6, it.rate) };
+        if (numHitsOut < (int) hitsOut.size()) hitsOut[(size_t) numHitsOut++] = { it.role, offset, (float) it.vel, it.playLen / std::max (1e-6, it.rate), it.tick, it.offTicks };
+        if (! internalOn[(size_t) it.role]) return;   // MIDI only: this role plays another instrument
     }
     Voice* v = nullptr;
     for (auto& x : voices) if (! x.active) { v = &x; break; }
