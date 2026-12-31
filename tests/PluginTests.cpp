@@ -21,7 +21,7 @@ struct Rig
         juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setIsPlaying (playing); i.setPpqPosition (ppq); i.setBpm (125.0); return i; }
     } host;
     struct AsVst3 { AsVst3() { juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3); } } first;
-    NodalProcessor p;
+    std::unique_ptr<NodalProcessor> own = std::make_unique<NodalProcessor>(); NodalProcessor& p = *own;   // on the heap: a Windows thread has 1 MB of stack
     juce::AudioBuffer<float> b { 2, 480 }; juce::MidiBuffer m;
     struct Note { double beat; int note, vel, ch; bool operator== (const Note&) const = default; };
     std::vector<Note> notes; float peak = 0;
@@ -60,11 +60,12 @@ static bool sameNotes (const std::vector<Rig::Note>& a, const std::vector<Rig::N
 
 int main (int argc, char** argv)
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0);   // so a crash shows how far it got
     juce::ScopedJuceInitialiser_GUI init;
     int failures = 0;
     auto check = [&] (bool ok, const char* what) { std::printf ("%s %s\n", ok ? "ok  " : "FAIL", what); if (! ok) ++failures; };
 
-    NodalProcessor p;
+    auto own_p = std::make_unique<NodalProcessor>(); auto& p = *own_p;
     p.setPlayConfigDetails (0, 2, 48000, 512);
     p.prepareToPlay (48000, 512);
     check (p.presets().size() == 52, "52 presets load from the embedded bank");
@@ -85,12 +86,12 @@ int main (int argc, char** argv)
     if (auto* d = p.apvts.getParameter ("density")) d->setValueNotifyingHost (0.8f);
     if (auto* s = p.apvts.getParameter ("seed")) s->setValueNotifyingHost (s->convertTo0to1 (4321));
     juce::MemoryBlock state; p.getStateInformation (state);
-    NodalProcessor q; q.setStateInformation (state.getData(), (int) state.getSize());
+    auto own_q = std::make_unique<NodalProcessor>(); auto& q = *own_q; q.setStateInformation (state.getData(), (int) state.getSize());
     check (std::abs (q.apvts.getRawParameterValue ("density")->load() - 0.8f) < 1e-3, "density survives save and restore");
     check ((int) q.apvts.getRawParameterValue ("seed")->load() == 4321, "seed survives save and restore");
 
     {   // Sample editor: edit a synth slice, play it, and keep the edit through save and restore
-        NodalProcessor e;
+        auto own_e = std::make_unique<NodalProcessor>(); auto& e = *own_e;
         e.setPlayConfigDetails (0, 2, 48000, 512);
         e.prepareToPlay (48000, 512);
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
@@ -108,7 +109,7 @@ int main (int argc, char** argv)
         }
         check (finite && peak < 1.0f, "an edited slice plays cleanly");
         juce::MemoryBlock st; e.getStateInformation (st);
-        NodalProcessor f;
+        auto own_f = std::make_unique<NodalProcessor>(); auto& f = *own_f;
         f.setPlayConfigDetails (0, 2, 48000, 512);
         f.prepareToPlay (48000, 512);
         f.setStateInformation (st.getData(), (int) st.getSize());
@@ -121,7 +122,7 @@ int main (int argc, char** argv)
     }
 
     {   // Separate outputs: each role on its own bus, alongside the full mix
-        NodalProcessor e;
+        auto own_e = std::make_unique<NodalProcessor>(); auto& e = *own_e;
         check (e.getBusCount (false) == 2 + nodal::numRoles && ! e.getBus (false, 1 + nodal::numRoles)->isEnabled(), "a main output, one per role, and a duck output that starts off");
         e.enableAllBuses();
         e.prepareToPlay (48000, 512);
@@ -143,7 +144,7 @@ int main (int argc, char** argv)
     }
 
     {   // MIDI out: hits come out as balanced note-ons and note-offs on channel 10
-        NodalProcessor e;
+        auto own_e = std::make_unique<NodalProcessor>(); auto& e = *own_e;
         e.setPlayConfigDetails (0, 2, 48000, 512);
         e.prepareToPlay (48000, 512);
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
@@ -166,7 +167,7 @@ int main (int argc, char** argv)
     }
 
     {   // Grid step changes: a muted step stays silent, and the change survives save and restore
-        NodalProcessor e;
+        auto own_e = std::make_unique<NodalProcessor>(); auto& e = *own_e;
         e.setPlayConfigDetails (0, 2, 48000, 512);
         e.prepareToPlay (48000, 512);
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
@@ -177,7 +178,7 @@ int main (int argc, char** argv)
         const auto sn = e.snapshot();
         check (sn.stepMods.size() > 0 && sn.stepMods[0].size() > 4 && sn.stepMods[0][0] == 1 && sn.stepMods[0][4] == 2, "step mute and ghost reach the editor");
         juce::MemoryBlock st; e.getStateInformation (st);
-        NodalProcessor f;
+        auto own_f = std::make_unique<NodalProcessor>(); auto& f = *own_f;
         f.setPlayConfigDetails (0, 2, 48000, 512);
         f.prepareToPlay (48000, 512);
         f.setStateInformation (st.getData(), (int) st.getSize());
@@ -188,7 +189,7 @@ int main (int argc, char** argv)
 
     {   // As a VST3: the DAW alone starts and stops Nodal, at its tempo times Rate
         juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3);
-        NodalProcessor h;
+        auto own_h = std::make_unique<NodalProcessor>(); auto& h = *own_h;
         juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
         FakeHost host;
         h.setPlayHead (&host);
@@ -336,7 +337,7 @@ int main (int argc, char** argv)
         cc (0); cc (0); cc (64); cc (127); check (r.get ("density") > 0.98f, "a learned knob moves a macro");
     }
     {   // The duck output carries the kick while the kick is muted
-        juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3); NodalProcessor d; juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
+        juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_VST3); auto own_d = std::make_unique<NodalProcessor>(); auto& d = *own_d; juce::AudioProcessor::setTypeOfNextNewPlugin (juce::AudioProcessor::wrapperType_Undefined);
         auto l = d.getBusesLayout(); for (int i = 1; i < l.outputBuses.size(); ++i) l.outputBuses.getReference (i) = juce::AudioChannelSet::disabled(); l.outputBuses.getReference (8) = juce::AudioChannelSet::stereo();
         const bool ok = d.setBusesLayout (l); Rig::Host h; d.setPlayHead (&h); d.setRateAndBufferSizeDetails (48000, 480); d.prepareToPlay (48000, 480);
         auto* mk = d.apvts.getParameter ("mute_kick"); mk->setValueNotifyingHost (1); juce::AudioBuffer<float> b (d.getTotalNumOutputChannels(), 480); juce::MidiBuffer m; h.playing = true; float peak = 0; bool kick = false;
